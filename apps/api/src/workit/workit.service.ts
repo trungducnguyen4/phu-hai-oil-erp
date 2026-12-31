@@ -2,7 +2,20 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { CounterpartyType, MatchingStatus, PaymentChannel, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+
+const PaymentChannel = { cash: "cash", bank: "bank" } as const;
+type PaymentChannel = (typeof PaymentChannel)[keyof typeof PaymentChannel];
+const CounterpartyType = {
+  customer: "customer",
+  supplier: "supplier",
+  employee: "employee",
+  internal: "internal",
+  other: "other"
+} as const;
+type CounterpartyType = (typeof CounterpartyType)[keyof typeof CounterpartyType];
+const MatchingStatus = { unmatched: "unmatched", partial: "partial", matched: "matched" } as const;
+type MatchingStatus = (typeof MatchingStatus)[keyof typeof MatchingStatus];
 import {
   approvalItems,
   cashDashboardMetrics,
@@ -1587,7 +1600,9 @@ export class WorkitService {
           updatedAt: now
         };
       });
-      await tx.account.createMany({ data: toCreate, skipDuplicates: true });
+      for (const row of toCreate) {
+        await tx.account.create({ data: row }).catch(() => undefined);
+      }
     }
 
     return result;

@@ -150,4 +150,40 @@ export class SystemController {
   updateBackupSchedule(@Body() body: UpdateBackupScheduleDto) {
     return this.systemService.updateBackupSchedule(body);
   }
+
+  @Get("settings")
+  @Roles("admin", "accountant", "warehouse")
+  getGeneralSettings() {
+    return this.systemService.getGeneralSettings();
+  }
+
+  @Put("settings")
+  @Roles("admin", "accountant")
+  updateGeneralSettings(@Body() body: Record<string, any>) {
+    return this.systemService.updateGeneralSettings(body);
+  }
+
+  @Get("automation/alerts")
+  @Roles("admin", "accountant", "warehouse")
+  getAutomationAlerts() {
+    return this.systemService.getAutomationAlerts();
+  }
+
+  @Get("automation/monthly-close")
+  @Roles("admin", "accountant")
+  getMonthlyClosePackage(@Query("month") month?: string) {
+    return this.systemService.getMonthlyClosePackage(month);
+  }
+
+  @Post("reset-for-golive")
+  @Roles("admin")
+  resetForGoLive() {
+    return this.systemService.resetForGoLive();
+  }
+
+  @Post("load-demo-data")
+  @Roles("admin")
+  loadDemoData() {
+    return this.systemService.loadDemoData();
+  }
 }

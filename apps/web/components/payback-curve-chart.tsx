@@ -119,81 +119,61 @@ export function PaybackCurveChart({
   return (
     <div
       style={{
-        background: "#ffffff",
-        border: "1px solid #e2e8f0",
+        background: "var(--surface)",
+        border: "1px solid var(--line)",
         borderRadius: "10px",
         padding: "16px 18px",
         display: "flex",
         flexDirection: "column",
-        gap: 12
+        gap: 10
       }}
     >
       {/* Header with Switcher */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
-              Biểu đồ Dòng tiền Tích lũy &amp; Thu hồi vốn (12 Tháng)
-            </span>
-            <span
-              style={{
-                fontSize: "11px",
-                background: "#ecfdf5",
-                color: "#059669",
-                border: "1px solid #a7f3d0",
-                padding: "2px 8px",
-                borderRadius: "12px",
-                fontWeight: 600,
-                whiteSpace: "nowrap",
-                flexShrink: 0,
-                fontVariantNumeric: "tabular-nums"
-              }}
-            >
-              {paybackMonth ? `Hoàn vốn: ${paybackMonth.toFixed(2)} Tháng` : "Chưa hoàn vốn"}
-            </span>
+          <div style={{ fontSize: "14.5px", fontWeight: 700, color: "var(--ink)" }}>
+            Dòng tiền tích lũy &amp; Hoàn vốn (12 Tháng)
           </div>
           <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: 2 }}>
-            T0–T3: Số liệu thực tế vận hành • T4–T12: Dự phóng dòng tiền theo kịch bản
+            Dự báo dựa trên 3 tháng gần nhất (chưa tính biến động mùa vụ dừa)
           </div>
         </div>
 
-        {/* Toggle CAPEX vs Equity */}
-        <div style={{ display: "inline-flex", background: "#f1f5f9", borderRadius: "8px", padding: 3 }}>
+        {/* Toggle Vốn đầu tư vs Tổng vốn góp */}
+        <div style={{ display: "inline-flex", background: "var(--surface-2)", borderRadius: "8px", padding: 3 }}>
           <button
             type="button"
             onClick={() => setViewMode("capex")}
             style={{
-              padding: "4px 12px",
-              fontSize: "12px",
+              padding: "4px 10px",
+              fontSize: "11.5px",
               fontWeight: viewMode === "capex" ? 700 : 500,
               background: viewMode === "capex" ? "#ffffff" : "transparent",
-              color: viewMode === "capex" ? "#2563EB" : "#64748b",
+              color: viewMode === "capex" ? "var(--ink)" : "var(--muted)",
               border: "none",
               borderRadius: "6px",
               cursor: "pointer",
-              boxShadow: viewMode === "capex" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
-              transition: "all 0.2s"
+              boxShadow: viewMode === "capex" ? "0 1px 2px rgba(0,0,0,0.06)" : "none"
             }}
           >
-            Theo CAPEX (2,45 Tỷ)
+            Vốn đầu tư ({(capex / 1000000000).toFixed(2).replace(".", ",")} Tỷ)
           </button>
           <button
             type="button"
             onClick={() => setViewMode("equity")}
             style={{
-              padding: "4px 12px",
-              fontSize: "12px",
+              padding: "4px 10px",
+              fontSize: "11.5px",
               fontWeight: viewMode === "equity" ? 700 : 500,
               background: viewMode === "equity" ? "#ffffff" : "transparent",
-              color: viewMode === "equity" ? "#2563EB" : "#64748b",
+              color: viewMode === "equity" ? "var(--ink)" : "var(--muted)",
               border: "none",
               borderRadius: "6px",
               cursor: "pointer",
-              boxShadow: viewMode === "equity" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
-              transition: "all 0.2s"
+              boxShadow: viewMode === "equity" ? "0 1px 2px rgba(0,0,0,0.06)" : "none"
             }}
           >
-            Theo Vốn Góp (3,50 Tỷ)
+            Tổng vốn góp ({(equity / 1000000000).toFixed(2).replace(".", ",")} Tỷ)
           </button>
         </div>
       </div>
@@ -211,8 +191,8 @@ export function PaybackCurveChart({
               <stop offset="100%" stopColor="#E11D48" stopOpacity="0.08" />
             </linearGradient>
             <linearGradient id="forecastAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2563EB" stopOpacity="0.08" />
-              <stop offset="100%" stopColor="#2563EB" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#a67c52" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#a67c52" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -258,33 +238,23 @@ export function PaybackCurveChart({
           />
           <text
             x={getX(3) - 6}
-            y={padTop + 12}
+            y={padTop - 8}
             textAnchor="end"
             fontSize="9"
-            fill="#059669"
+            fill="#15803d"
             fontWeight="700"
           >
-            ← Thực tế
+            Thực tế (T0–T3)
           </text>
           <text
             x={getX(3) + 6}
-            y={padTop + 12}
+            y={padTop - 8}
             textAnchor="start"
             fontSize="9"
-            fill="#2563EB"
+            fill="#855e3a"
             fontWeight="700"
           >
-            <title>Dự báo tuyến tính dựa trên hiệu suất 3T đầu (chưa bao gồm biến động mùa vụ dừa)</title>
-            Dự báo →
-          </text>
-          <text
-            x={getX(3) + 56}
-            y={padTop + 12}
-            textAnchor="start"
-            fontSize="8"
-            fill="#64748b"
-          >
-            Dự báo tuyến tính dựa trên hiệu suất 3T đầu (chưa bao gồm biến động mùa vụ dừa)
+            Dự báo (T4–T12)
           </text>
 
           {/* Area fills (Actual vs Forecast) */}
@@ -295,8 +265,8 @@ export function PaybackCurveChart({
           <path
             d={forecastPathD}
             fill="none"
-            stroke="#2563EB"
-            strokeWidth="2.5"
+            stroke="#a67c52"
+            strokeWidth="2.4"
             strokeDasharray="6 4"
           />
 
@@ -304,8 +274,8 @@ export function PaybackCurveChart({
           <path
             d={actualPathD}
             fill="none"
-            stroke="#059669"
-            strokeWidth="3.2"
+            stroke="#15803d"
+            strokeWidth="3"
           />
 
           {/* Payback Point Marker */}
@@ -366,9 +336,9 @@ export function PaybackCurveChart({
                   fill={
                     p.monthIndex <= 3
                       ? p.cumCashFlow >= 0
-                        ? "#059669"
-                        : "#E11D48"
-                      : "#2563EB"
+                        ? "#15803d"
+                        : "#dc2626"
+                      : "#a67c52"
                   }
                   stroke="#ffffff"
                   strokeWidth="2"
@@ -414,8 +384,8 @@ export function PaybackCurveChart({
               Tháng {points[hoveredMonth].month} ({points[hoveredMonth].isActual ? "Số liệu thực tế" : "Dự phóng kịch bản"})
             </div>
             <div>Doanh thu: {(points[hoveredMonth].revenue / 1000000).toFixed(1)} Tr đ</div>
-            <div>Giá vốn &amp; Vận hành: {(points[hoveredMonth].opex / 1000000).toFixed(1)} Tr đ</div>
-            <div>EBITDA: {(points[hoveredMonth].ebitda / 1000000).toFixed(1)} Tr đ</div>
+            <div>Chi phí NL &amp; vận hành: {(points[hoveredMonth].opex / 1000000).toFixed(1)} Tr đ</div>
+            <div>Tiền lời tháng: {(points[hoveredMonth].ebitda / 1000000).toFixed(1)} Tr đ</div>
             <div
               style={{
                 fontWeight: 700,
@@ -429,41 +399,26 @@ export function PaybackCurveChart({
         )}
       </div>
 
-      {/* Legend & Key Takeaway */}
+      {/* Key Takeaway Footer */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
           flexWrap: "wrap",
-          fontSize: "11px",
+          fontSize: "11.5px",
           color: "var(--muted)",
-          borderTop: "1px solid #f1f5f9",
+          borderTop: "1px solid var(--line)",
           paddingTop: 8,
-          gap: 12
+          gap: 8
         }}
       >
-        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span style={{ width: 14, height: 3, background: "#059669", borderRadius: 2 }} />
-            <strong style={{ color: "#0f172a" }}>Nét liền:</strong> Đã vận hành (T0–T3)
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span style={{ width: 14, height: 3, background: "#2563EB", borderRadius: 2 }} />
-            <strong style={{ color: "#0f172a" }}>Nét đứt:</strong> Dự báo (T4–T12)
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#0F172A" }} />
-            <strong style={{ color: "#0f172a" }}>Mốc hòa vốn</strong>
-          </span>
-        </div>
-
-        <div style={{ color: "#334155", fontWeight: 600, display: "flex", alignItems: "center", gap: 5 }}>
-          <AppIcon name="CheckCircle2" size={13} style={{ color: "#059669" }} />
+        <div style={{ color: "var(--ink)", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+          <AppIcon name="CheckCircle2" size={13} style={{ color: "#15803d" }} />
           <span>
             {viewMode === "capex"
-              ? "CAPEX 2,45 Tỷ đã được bù đắp 100% tại Tháng 2,74 (trong T3)"
-              : "Toàn bộ 3,50 Tỷ vốn góp cổ đông dự kiến hoàn tất tại Tháng 3,91 (trong T4)"}
+              ? `Vốn đầu tư ban đầu (${(capex / 1000000000).toFixed(2).replace(".", ",")} Tỷ) dự kiến thu hồi đủ ở cuối tháng thứ ${paybackMonth ? Math.ceil(paybackMonth) : 3} (Tháng ${(paybackMonth ?? 2.74).toFixed(2).replace(".", ",")})`
+              : `Tổng vốn góp cổ đông (${(equity / 1000000000).toFixed(2).replace(".", ",")} Tỷ) dự kiến thu hồi đủ trong tháng thứ ${paybackMonth ? Math.ceil(paybackMonth) : 4} (Tháng ${(paybackMonth ?? 3.91).toFixed(2).replace(".", ",")})`}
           </span>
         </div>
       </div>

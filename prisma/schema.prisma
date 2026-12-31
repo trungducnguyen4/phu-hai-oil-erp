@@ -3,38 +3,18 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
-}
-
-enum PaymentChannel {
-  cash
-  bank
-}
-
-enum CounterpartyType {
-  customer
-  supplier
-  employee
-  internal
-  other
-}
-
-enum MatchingStatus {
-  unmatched
-  partial
-  matched
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
 model Organization {
-  id                      String                    @id @default(uuid()) @db.Char(36)
-  code                    String                    @unique(map: "uq_organizations_code") @db.VarChar(64)
-  name                    String                    @db.VarChar(255)
-  taxCode                 String?                   @map("tax_code") @db.VarChar(32)
-  baseCurrency            String                    @default("VND") @map("base_currency") @db.VarChar(8)
-  timezone                String                    @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
-  status                  String                    @db.VarChar(20)
+  id                      String                    @id @default(uuid())
+  code                    String                    @unique(map: "uq_organizations_code")
+  name                    String
+  taxCode                 String?                   @map("tax_code")
+  baseCurrency            String                    @default("VND") @map("base_currency")
+  timezone                String                    @default("Asia/Ho_Chi_Minh")
+  status                  String
   createdAt               DateTime                  @map("created_at")
   updatedAt               DateTime                  @updatedAt @map("updated_at")
   accounts                Account[]
@@ -79,14 +59,14 @@ model Organization {
 }
 
 model User {
-  id                                  String                    @id @default(uuid()) @db.Char(36)
-  organizationId                      String                    @map("organization_id") @db.Char(36)
-  email                               String?                   @db.VarChar(255)
-  authUserId                          String?                   @unique(map: "uq_users_auth_user_id") @map("auth_user_id") @db.Uuid
-  username                            String                    @db.VarChar(120)
-  fullName                            String                    @map("full_name") @db.VarChar(255)
-  passwordHash                        String?                   @map("password_hash") @db.VarChar(255)
-  status                              String                    @db.VarChar(20)
+  id                                  String                    @id @default(uuid())
+  organizationId                      String                    @map("organization_id")
+  email                               String?
+  authUserId                          String?                   @unique(map: "uq_users_auth_user_id") @map("auth_user_id")
+  username                            String
+  fullName                            String                    @map("full_name")
+  passwordHash                        String?                   @map("password_hash")
+  status                              String
   lastLoginAt                         DateTime?                 @map("last_login_at")
   createdAt                           DateTime                  @map("created_at")
   updatedAt                           DateTime                  @updatedAt @map("updated_at")
@@ -100,7 +80,7 @@ model User {
   journal_entries                     journal_entries[]
   report_snapshots                    report_snapshots[]
   roles                               UserRole[]
-  organization                        Organization              @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_users_org")
+  organization                        Organization              @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
   vouchers_vouchers_created_byTousers Voucher[]                 @relation("vouchers_created_byTousers")
   vouchers_vouchers_updated_byTousers Voucher[]                 @relation("vouchers_updated_byTousers")
 
@@ -111,15 +91,15 @@ model User {
 }
 
 model Role {
-  id                  String                @id @default(uuid()) @db.Char(36)
-  organizationId      String                @map("organization_id") @db.Char(36)
-  code                String                @db.VarChar(64)
-  name                String                @db.VarChar(255)
+  id                  String                @id @default(uuid())
+  organizationId      String                @map("organization_id")
+  code                String
+  name                String
   isSystem            Boolean               @default(false) @map("is_system")
   createdAt           DateTime              @map("created_at")
   updatedAt           DateTime              @updatedAt @map("updated_at")
   approval_flow_steps approval_flow_steps[]
-  organization        Organization          @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_roles_org")
+  organization        Organization          @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
   users               UserRole[]
 
   @@unique([organizationId, code], map: "uq_roles_org_code")
@@ -128,12 +108,12 @@ model Role {
 }
 
 model UserRole {
-  id        String   @id @default(uuid()) @db.Char(36)
-  userId    String   @map("user_id") @db.Char(36)
-  roleId    String   @map("role_id") @db.Char(36)
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  roleId    String   @map("role_id")
   createdAt DateTime @map("created_at")
-  role      Role     @relation(fields: [roleId], references: [id], onUpdate: Restrict, map: "fk_user_roles_role")
-  user      User     @relation(fields: [userId], references: [id], onUpdate: Restrict, map: "fk_user_roles_user")
+  role      Role     @relation(fields: [roleId], references: [id], onUpdate: Restrict)
+  user      User     @relation(fields: [userId], references: [id], onUpdate: Restrict)
 
   @@unique([userId, roleId], map: "uq_user_roles_user_role")
   @@index([roleId], map: "idx_user_roles_role")
@@ -142,14 +122,14 @@ model UserRole {
 }
 
 model SourceSystem {
-  id                      String                    @id @default(uuid()) @db.Char(36)
-  organizationId          String                    @map("organization_id") @db.Char(36)
-  code                    String                    @db.VarChar(64)
-  name                    String                    @db.VarChar(255)
-  sourceType              String                    @map("source_type") @db.VarChar(40)
-  baseUrl                 String?                   @map("base_url") @db.VarChar(512)
-  authType                String?                   @map("auth_type") @db.VarChar(40)
-  status                  String                    @db.VarChar(20)
+  id                      String                    @id @default(uuid())
+  organizationId          String                    @map("organization_id")
+  code                    String
+  name                    String
+  sourceType              String                    @map("source_type")
+  baseUrl                 String?                   @map("base_url")
+  authType                String?                   @map("auth_type")
+  status                  String
   lastSyncedAt            DateTime?                 @map("last_synced_at")
   createdAt               DateTime                  @map("created_at")
   updatedAt               DateTime                  @updatedAt @map("updated_at")
@@ -162,7 +142,7 @@ model SourceSystem {
   fixed_assets            fixed_assets[]
   items                   items[]
   opening_balance_batches opening_balance_batches[]
-  organization            Organization              @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_source_systems_org")
+  organization            Organization              @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
   suppliers               Supplier[]
   syncMappings            SyncMapping[]
   syncRuns                SyncRun[]
@@ -175,12 +155,12 @@ model SourceSystem {
 }
 
 model SyncRun {
-  id              String           @id @default(uuid()) @db.Char(36)
-  organizationId  String           @map("organization_id") @db.Char(36)
-  sourceSystemId  String           @map("source_system_id") @db.Char(36)
-  entityName      String           @map("entity_name") @db.VarChar(120)
-  mode            String           @db.VarChar(20)
-  status          String           @db.VarChar(20)
+  id              String           @id @default(uuid())
+  organizationId  String           @map("organization_id")
+  sourceSystemId  String           @map("source_system_id")
+  entityName      String           @map("entity_name")
+  mode            String
+  status          String
   startedAt       DateTime         @map("started_at")
   endedAt         DateTime?        @map("ended_at")
   recordsRead     Int              @default(0) @map("records_read")
@@ -188,12 +168,12 @@ model SyncRun {
   recordsUpdated  Int              @default(0) @map("records_updated")
   recordsSkipped  Int              @default(0) @map("records_skipped")
   recordsFailed   Int              @default(0) @map("records_failed")
-  errorMessage    String?          @map("error_message") @db.Text
+  errorMessage    String?          @map("error_message")
   createdAt       DateTime         @map("created_at")
   mappings        SyncMapping[]
   rawPayloads     SyncRawPayload[]
-  organization    Organization     @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_sync_runs_org")
-  sourceSystem    SourceSystem     @relation(fields: [sourceSystemId], references: [id], onUpdate: Restrict, map: "fk_sync_runs_source")
+  organization    Organization     @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
+  sourceSystem    SourceSystem     @relation(fields: [sourceSystemId], references: [id], onUpdate: Restrict)
 
   @@index([organizationId, sourceSystemId, entityName, startedAt], map: "idx_sync_runs_org_source_entity_started")
   @@index([sourceSystemId], map: "idx_sync_runs_source")
@@ -201,22 +181,22 @@ model SyncRun {
 }
 
 model SyncMapping {
-  id              String       @id @default(uuid()) @db.Char(36)
-  organizationId  String       @map("organization_id") @db.Char(36)
-  sourceSystemId  String       @map("source_system_id") @db.Char(36)
-  entityName      String       @map("entity_name") @db.VarChar(120)
-  sourceRecordId  String       @map("source_record_id") @db.VarChar(128)
-  localTableName  String       @map("local_table_name") @db.VarChar(128)
-  localRecordId   String       @map("local_record_id") @db.Char(36)
+  id              String       @id @default(uuid())
+  organizationId  String       @map("organization_id")
+  sourceSystemId  String       @map("source_system_id")
+  entityName      String       @map("entity_name")
+  sourceRecordId  String       @map("source_record_id")
+  localTableName  String       @map("local_table_name")
+  localRecordId   String       @map("local_record_id")
   sourceUpdatedAt DateTime?    @map("source_updated_at")
-  sourceChecksum  String?      @map("source_checksum") @db.VarChar(128)
-  syncStatus      String       @map("sync_status") @db.VarChar(20)
-  lastSyncRunId   String?      @map("last_sync_run_id") @db.Char(36)
+  sourceChecksum  String?      @map("source_checksum")
+  syncStatus      String       @map("sync_status")
+  lastSyncRunId   String?      @map("last_sync_run_id")
   createdAt       DateTime     @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
-  lastSyncRun     SyncRun?     @relation(fields: [lastSyncRunId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_sync_mappings_last_run")
-  organization    Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_sync_mappings_org")
-  sourceSystem    SourceSystem @relation(fields: [sourceSystemId], references: [id], onUpdate: Restrict, map: "fk_sync_mappings_source")
+  lastSyncRun     SyncRun?     @relation(fields: [lastSyncRunId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organization    Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
+  sourceSystem    SourceSystem @relation(fields: [sourceSystemId], references: [id], onUpdate: Restrict)
 
   @@unique([sourceSystemId, entityName, sourceRecordId], map: "uq_sync_mappings_source")
   @@index([lastSyncRunId], map: "idx_fk_sync_mappings_last_run")
@@ -226,14 +206,14 @@ model SyncMapping {
 }
 
 model SyncRawPayload {
-  id             String   @id @default(uuid()) @db.Char(36)
-  syncRunId      String   @map("sync_run_id") @db.Char(36)
-  entityName     String   @map("entity_name") @db.VarChar(120)
-  sourceRecordId String   @map("source_record_id") @db.VarChar(128)
-  payload        String   @db.Text
-  payloadHash    String   @map("payload_hash") @db.VarChar(128)
+  id             String   @id @default(uuid())
+  syncRunId      String   @map("sync_run_id")
+  entityName     String   @map("entity_name")
+  sourceRecordId String   @map("source_record_id")
+  payload        String
+  payloadHash    String   @map("payload_hash")
   createdAt      DateTime @map("created_at")
-  syncRun        SyncRun  @relation(fields: [syncRunId], references: [id], onUpdate: Restrict, map: "fk_sync_raw_payloads_run")
+  syncRun        SyncRun  @relation(fields: [syncRunId], references: [id], onUpdate: Restrict)
 
   @@index([payloadHash], map: "idx_sync_raw_payloads_hash")
   @@index([syncRunId, entityName], map: "idx_sync_raw_payloads_run_entity")
@@ -241,13 +221,13 @@ model SyncRawPayload {
 }
 
 model Account {
-  id                               String                             @id @default(uuid()) @db.Char(36)
-  organizationId                   String                             @map("organization_id") @db.Char(36)
-  code                             String                             @db.VarChar(64)
-  name                             String                             @db.VarChar(255)
-  parentId                         String?                            @map("parent_id") @db.Char(36)
-  accountGroup                     String                             @map("account_group") @db.VarChar(30)
-  normalBalance                    String                             @map("normal_balance") @db.VarChar(10)
+  id                               String                             @id @default(uuid())
+  organizationId                   String                             @map("organization_id")
+  code                             String
+  name                             String
+  parentId                         String?                            @map("parent_id")
+  accountGroup                     String                             @map("account_group")
+  normalBalance                    String                             @map("normal_balance")
   level                            Int
   isPostable                       Boolean                            @default(true) @map("is_postable")
   isActive                         Boolean                            @default(true) @map("is_active")
@@ -256,18 +236,18 @@ model Account {
   allowsItem                       Boolean                            @default(false) @map("allows_item")
   allowsWarehouse                  Boolean                            @default(false) @map("allows_warehouse")
   allowsEmployee                   Boolean                            @default(false) @map("allows_employee")
-  effective_from                   DateTime?                          @db.Date
-  effective_to                     DateTime?                          @db.Date
-  source_system_id                 String?                            @db.Char(36)
-  source_record_id                 String?                            @db.VarChar(128)
+  effective_from                   DateTime?
+  effective_to                     DateTime?
+  source_system_id                 String?
+  source_record_id                 String?
   source_updated_at                DateTime?
-  source_checksum                  String?                            @db.VarChar(128)
+  source_checksum                  String?
   createdAt                        DateTime                           @map("created_at")
   updatedAt                        DateTime                           @updatedAt @map("updated_at")
-  organization                     Organization                       @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_accounts_org")
-  parent                           Account?                           @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_accounts_parent")
+  organization                     Organization                       @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
+  parent                           Account?                           @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   children                         Account[]                          @relation("AccountHierarchy")
-  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_accounts_source")
+  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   journal_entry_lines              journal_entry_lines[]
   ledger_balances                  ledger_balances[]
   opening_balance_account_lines    opening_balance_account_lines[]
@@ -285,25 +265,25 @@ model Account {
 }
 
 model Customer {
-  id                               String                             @id @default(uuid()) @db.Char(36)
-  organizationId                   String                             @map("organization_id") @db.Char(36)
-  code                             String                             @db.VarChar(64)
-  name                             String                             @db.VarChar(255)
-  taxCode                          String?                            @map("tax_code") @db.VarChar(32)
-  short_name                       String?                            @db.VarChar(255)
-  phone                            String?                            @db.VarChar(40)
-  email                            String?                            @db.VarChar(255)
-  address                          String?                            @db.VarChar(512)
-  status                           String                             @db.VarChar(20)
-  source_system_id                 String?                            @db.Char(36)
-  source_record_id                 String?                            @db.VarChar(128)
+  id                               String                             @id @default(uuid())
+  organizationId                   String                             @map("organization_id")
+  code                             String
+  name                             String
+  taxCode                          String?                            @map("tax_code")
+  short_name                       String?
+  phone                            String?
+  email                            String?
+  address                          String?
+  status                           String
+  source_system_id                 String?
+  source_record_id                 String?
   source_updated_at                DateTime?
-  source_checksum                  String?                            @db.VarChar(128)
+  source_checksum                  String?
   createdAt                        DateTime                           @map("created_at")
   updatedAt                        DateTime                           @updatedAt @map("updated_at")
   contracts                        contracts[]
-  organization                     Organization                       @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_customers_org")
-  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_customers_source")
+  organization                     Organization                       @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
+  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   journal_entry_lines              journal_entry_lines[]
   ledger_balances                  ledger_balances[]
   opening_balance_account_lines    opening_balance_account_lines[]
@@ -316,21 +296,21 @@ model Customer {
 }
 
 model Supplier {
-  id                            String                          @id @default(uuid()) @db.Char(36)
-  organizationId                String                          @map("organization_id") @db.Char(36)
-  code                          String                          @db.VarChar(64)
-  name                          String                          @db.VarChar(255)
-  taxCode                       String?                         @map("tax_code") @db.VarChar(32)
-  id_card_no                    String?                         @db.VarChar(32)
-  short_name                    String?                         @db.VarChar(255)
-  phone                         String?                         @db.VarChar(40)
-  email                         String?                         @db.VarChar(255)
-  address                       String?                         @db.VarChar(512)
-  status                        String                          @db.VarChar(20)
-  source_system_id              String?                         @db.Char(36)
-  source_record_id              String?                         @db.VarChar(128)
+  id                            String                          @id @default(uuid())
+  organizationId                String                          @map("organization_id")
+  code                          String
+  name                          String
+  taxCode                       String?                         @map("tax_code")
+  id_card_no                    String?
+  short_name                    String?
+  phone                         String?
+  email                         String?
+  address                       String?
+  status                        String
+  source_system_id              String?
+  source_record_id              String?
   source_updated_at             DateTime?
-  source_checksum               String?                         @db.VarChar(128)
+  source_checksum               String?
   createdAt                     DateTime                        @map("created_at")
   updatedAt                     DateTime                        @updatedAt @map("updated_at")
   contracts                     contracts[]
@@ -339,8 +319,8 @@ model Supplier {
   opening_balance_account_lines opening_balance_account_lines[]
   opening_balance_payable_lines opening_balance_payable_lines[]
   prepaid_expenses              prepaid_expenses[]
-  organization                  Organization                    @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_suppliers_org")
-  source_systems                SourceSystem?                   @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_suppliers_source")
+  organization                  Organization                    @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
+  source_systems                SourceSystem?                   @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   voucher_lines                 VoucherLine[]
 
   @@unique([organizationId, code], map: "uq_suppliers_org_code")
@@ -349,13 +329,13 @@ model Supplier {
 }
 
 model CashBook {
-  id             String       @id @default(uuid()) @db.Char(36)
-  organizationId String       @map("organization_id") @db.Char(36)
-  code           String       @db.VarChar(64)
-  name           String       @db.VarChar(255)
-  currency_code  String       @default("VND") @db.VarChar(8)
-  status         String       @db.VarChar(20)
-  organization   Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_cash_books_org")
+  id             String       @id @default(uuid())
+  organizationId String       @map("organization_id")
+  code           String
+  name           String
+  currency_code  String       @default("VND")
+  status         String
+  organization   Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
   vouchers       Voucher[]
 
   @@unique([organizationId, code], map: "uq_cash_books_org_code")
@@ -363,60 +343,60 @@ model CashBook {
 }
 
 model Voucher {
-  id                               String                    @id @default(uuid()) @db.Char(36)
-  organizationId                   String                    @map("organization_id") @db.Char(36)
-  voucherType                      String                    @map("voucher_type") @db.VarChar(40)
-  voucherNo                        String                    @map("voucher_no") @db.VarChar(64)
-  voucherDate                      DateTime                  @map("voucher_date") @db.Date
-  posting_date                     DateTime?                 @db.Date
-  due_date                         DateTime?                 @map("due_date") @db.Date
+  id                               String                    @id @default(uuid())
+  organizationId                   String                    @map("organization_id")
+  voucherType                      String                    @map("voucher_type")
+  voucherNo                        String                    @map("voucher_no")
+  voucherDate                      DateTime                  @map("voucher_date")
+  posting_date                     DateTime?
+  due_date                         DateTime?                 @map("due_date")
   payment_term_days                Int?                      @map("payment_term_days")
-  currencyCode                     String                    @default("VND") @map("currency_code") @db.VarChar(8)
-  exchange_rate                    Decimal                   @default(1.000000) @db.Decimal(18, 6)
-  status                           String                    @db.VarChar(20)
-  approval_status                  String                    @db.VarChar(20)
-  source_system_id                 String?                   @db.Char(36)
-  source_record_id                 String?                   @db.VarChar(128)
+  currencyCode                     String                    @default("VND") @map("currency_code")
+  exchange_rate                    Decimal                   @default(1.000000)
+  status                           String
+  approval_status                  String
+  source_system_id                 String?
+  source_record_id                 String?
   source_updated_at                DateTime?
-  source_checksum                  String?                   @db.VarChar(128)
-  description                      String?                   @db.VarChar(1000)
-  payment_channel                  PaymentChannel?
-  cash_book_id                     String?                   @db.Char(36)
-  bank_account_id                  String?                   @db.Char(36)
-  counterparty_type                CounterpartyType?
-  reference_invoice_no             String?                   @db.VarChar(128)
-  batch_id                         String?                   @db.Char(36)
-  doc_type                         String?                   @db.VarChar(32) // VAT_INVOICE, PURCHASE_SLIP
-  cost_category                    String?                   @db.VarChar(32) // RAW_MATERIAL, PROCESSING, OVERHEAD
-  process_stage                    String?                   @db.VarChar(32) // EP, LOC, DONG_PHUY
-  allocation_mode                  String?                   @db.VarChar(32) // BATCH, PERIOD
-  invoice_series                   String?                   @db.VarChar(32)
-  invoice_template                 String?                   @db.VarChar(32)
-  tax_code                         String?                   @db.VarChar(32)
-  supplier_name                    String?                   @db.VarChar(255)
-  counterparty_address             String?                   @db.VarChar(512)
-  counterparty_id_no               String?                   @db.VarChar(32)
-  payment_method_label             String?                   @db.VarChar(16)
-  tax_authority_code               String?                   @db.VarChar(64)
-  vat_rate_label                   String?                   @db.VarChar(16)
-  matched_amount                   Decimal                   @default(0.00) @db.Decimal(18, 2)
-  reconciliation_status            MatchingStatus            @default(unmatched)
-  total_debit                      Decimal                   @default(0.00) @db.Decimal(18, 2)
-  total_credit                     Decimal                   @default(0.00) @db.Decimal(18, 2)
-  createdBy                        String?                   @map("created_by") @db.Char(36)
-  updated_by                       String?                   @db.Char(36)
+  source_checksum                  String?
+  description                      String?
+  payment_channel                  String?
+  cash_book_id                     String?
+  bank_account_id                  String?
+  counterparty_type                String?
+  reference_invoice_no             String?
+  batch_id                         String?
+  doc_type                         String? // VAT_INVOICE, PURCHASE_SLIP
+  cost_category                    String? // RAW_MATERIAL, PROCESSING, OVERHEAD
+  process_stage                    String? // EP, LOC, DONG_PHUY
+  allocation_mode                  String? // BATCH, PERIOD
+  invoice_series                   String?
+  invoice_template                 String?
+  tax_code                         String?
+  supplier_name                    String?
+  counterparty_address             String?
+  counterparty_id_no               String?
+  payment_method_label             String?
+  tax_authority_code               String?
+  vat_rate_label                   String?
+  matched_amount                   Decimal                   @default(0.00)
+  reconciliation_status            String            @default("unmatched")
+  total_debit                      Decimal                   @default(0.00)
+  total_credit                     Decimal                   @default(0.00)
+  createdBy                        String?                   @map("created_by")
+  updated_by                       String?
   createdAt                        DateTime                  @map("created_at")
   updatedAt                        DateTime                  @updatedAt @map("updated_at")
-  cashBook                         CashBook?                 @relation(fields: [cash_book_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_vouchers_cash_book")
-  batch                            ProductionBatch?          @relation(fields: [batch_id], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_vouchers_batch")
-  bank_accounts                    bank_accounts?            @relation(fields: [bank_account_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_vouchers_bank_account")
+  cashBook                         CashBook?                 @relation(fields: [cash_book_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  batch                            ProductionBatch?          @relation(fields: [batch_id], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  bank_accounts                    bank_accounts?            @relation(fields: [bank_account_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reconciliationMatches            BankReconciliationMatch[]
   inventory_documents              inventory_documents[]
   lines                            VoucherLine[]
-  users_vouchers_created_byTousers User?                     @relation("vouchers_created_byTousers", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_vouchers_created_by")
-  organization                     Organization              @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_vouchers_org")
-  source_systems                   SourceSystem?             @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_vouchers_source")
-  users_vouchers_updated_byTousers User?                     @relation("vouchers_updated_byTousers", fields: [updated_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_vouchers_updated_by")
+  users_vouchers_created_byTousers User?                     @relation("vouchers_created_byTousers", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organization                     Organization              @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
+  source_systems                   SourceSystem?             @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  users_vouchers_updated_byTousers User?                     @relation("vouchers_updated_byTousers", fields: [updated_by], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organizationId, voucherType, voucherNo], map: "uq_vouchers_org_type_no")
   @@index([createdBy], map: "idx_fk_vouchers_created_by")
@@ -433,37 +413,37 @@ model Voucher {
 }
 
 model VoucherLine {
-  id              String         @id @default(uuid()) @db.Char(36)
-  voucherId       String         @map("voucher_id") @db.Char(36)
+  id              String         @id @default(uuid())
+  voucherId       String         @map("voucher_id")
   lineNo          Int            @map("line_no")
-  account_id      String         @db.Char(36)
-  customer_id     String?        @db.Char(36)
-  supplier_id     String?        @db.Char(36)
-  employee_id     String?        @db.Char(36)
-  contract_id     String?        @db.Char(36)
-  cost_item_id    String?        @db.Char(36)
-  warehouse_id    String?        @db.Char(36)
-  bank_account_id String?        @db.Char(36)
-  item_id         String?        @db.Char(36)
-  debit_amount    Decimal        @default(0.00) @db.Decimal(18, 2)
-  credit_amount   Decimal        @default(0.00) @db.Decimal(18, 2)
-  quantity        Decimal?       @db.Decimal(18, 4)
-  unit_price      Decimal?       @db.Decimal(18, 4)
-  tax_rate        Decimal?       @db.Decimal(5, 2)
-  cost_category   String?        @db.VarChar(32)
-  process_stage   String?        @db.VarChar(32)
-  memo            String?        @db.VarChar(500)
+  account_id      String
+  customer_id     String?
+  supplier_id     String?
+  employee_id     String?
+  contract_id     String?
+  cost_item_id    String?
+  warehouse_id    String?
+  bank_account_id String?
+  item_id         String?
+  debit_amount    Decimal        @default(0.00)
+  credit_amount   Decimal        @default(0.00)
+  quantity        Decimal?
+  unit_price      Decimal?
+  tax_rate        Decimal?
+  cost_category   String?
+  process_stage   String?
+  memo            String?
   created_at      DateTime
-  accounts        Account        @relation(fields: [account_id], references: [id], onUpdate: Restrict, map: "fk_voucher_lines_account")
-  bank_accounts   bank_accounts? @relation(fields: [bank_account_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_bank_account")
-  contracts       contracts?     @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_contract")
-  cost_items      cost_items?    @relation(fields: [cost_item_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_cost_item")
-  customers       Customer?      @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_customer")
-  employees       employees?     @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_employee")
-  items           items?         @relation(fields: [item_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_item")
-  suppliers       Supplier?      @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_supplier")
-  voucher         Voucher        @relation(fields: [voucherId], references: [id], onUpdate: Restrict, map: "fk_voucher_lines_voucher")
-  warehouses      warehouses?    @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_voucher_lines_warehouse")
+  accounts        Account        @relation(fields: [account_id], references: [id], onUpdate: Restrict)
+  bank_accounts   bank_accounts? @relation(fields: [bank_account_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contracts       contracts?     @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cost_items      cost_items?    @relation(fields: [cost_item_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customers       Customer?      @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employees       employees?     @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  items           items?         @relation(fields: [item_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  suppliers       Supplier?      @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voucher         Voucher        @relation(fields: [voucherId], references: [id], onUpdate: Restrict)
+  warehouses      warehouses?    @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([voucherId, lineNo], map: "uq_voucher_lines_voucher_line")
   @@index([contract_id], map: "idx_fk_voucher_lines_contract")
@@ -479,29 +459,29 @@ model VoucherLine {
 }
 
 model ProductionBatch {
-  id                String       @id @default(uuid()) @db.Char(36)
-  organizationId    String       @map("organization_id") @db.Char(36)
-  batchCode         String       @unique(map: "uq_production_batches_code") @map("batch_code") @db.VarChar(64)
-  batchDate         DateTime     @map("batch_date") @db.Date
-  supplierId        String?      @map("supplier_id") @db.Char(36)
-  supplierName      String?      @map("supplier_name") @db.VarChar(255)
-  rawMaterialKg     Decimal      @default(0.00) @map("raw_material_kg") @db.Decimal(18, 2)
-  crudeOilKg        Decimal      @default(0.00) @map("crude_oil_kg") @db.Decimal(18, 2)
-  crudeOilLiters    Decimal      @default(0.00) @map("crude_oil_liters") @db.Decimal(18, 2)
-  byproductKg       Decimal      @default(0.00) @map("byproduct_kg") @db.Decimal(18, 2)
-  oilYieldRate      Decimal      @default(0.00) @map("oil_yield_rate") @db.Decimal(5, 2)
-  lossRate          Decimal      @default(0.00) @map("loss_rate") @db.Decimal(5, 2)
-  rawMaterialCost   Decimal      @default(0.00) @map("raw_material_cost") @db.Decimal(18, 2)
-  processingCost    Decimal      @default(0.00) @map("processing_cost") @db.Decimal(18, 2)
-  overheadCost      Decimal      @default(0.00) @map("overhead_cost") @db.Decimal(18, 2)
-  byproductRecovery Decimal      @default(0.00) @map("byproduct_recovery") @db.Decimal(18, 2)
-  totalCost         Decimal      @default(0.00) @map("total_cost") @db.Decimal(18, 2)
-  unitCostPerKg     Decimal      @default(0.00) @map("unit_cost_per_kg") @db.Decimal(18, 2)
-  status            String       @default("COMPLETED") @db.VarChar(32)
-  notes             String?      @db.VarChar(1000)
+  id                String       @id @default(uuid())
+  organizationId    String       @map("organization_id")
+  batchCode         String       @unique(map: "uq_production_batches_code") @map("batch_code")
+  batchDate         DateTime     @map("batch_date")
+  supplierId        String?      @map("supplier_id")
+  supplierName      String?      @map("supplier_name")
+  rawMaterialKg     Decimal      @default(0.00) @map("raw_material_kg")
+  crudeOilKg        Decimal      @default(0.00) @map("crude_oil_kg")
+  crudeOilLiters    Decimal      @default(0.00) @map("crude_oil_liters")
+  byproductKg       Decimal      @default(0.00) @map("byproduct_kg")
+  oilYieldRate      Decimal      @default(0.00) @map("oil_yield_rate")
+  lossRate          Decimal      @default(0.00) @map("loss_rate")
+  rawMaterialCost   Decimal      @default(0.00) @map("raw_material_cost")
+  processingCost    Decimal      @default(0.00) @map("processing_cost")
+  overheadCost      Decimal      @default(0.00) @map("overhead_cost")
+  byproductRecovery Decimal      @default(0.00) @map("byproduct_recovery")
+  totalCost         Decimal      @default(0.00) @map("total_cost")
+  unitCostPerKg     Decimal      @default(0.00) @map("unit_cost_per_kg")
+  status            String       @default("COMPLETED")
+  notes             String?
   createdAt         DateTime     @default(now()) @map("created_at")
   updatedAt         DateTime     @updatedAt @map("updated_at")
-  organization      Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_production_batches_org")
+  organization      Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
   vouchers          Voucher[]
 
   @@index([organizationId, batchDate], map: "idx_production_batches_org_date")
@@ -509,19 +489,19 @@ model ProductionBatch {
 }
 
 model ApprovalInstance {
-  id              String           @id @default(uuid()) @db.Char(36)
-  organization_id String           @db.Char(36)
-  flow_id         String           @db.Char(36)
-  document_type   String           @db.VarChar(40)
-  document_id     String           @db.Char(36)
-  status          String           @db.VarChar(20)
+  id              String           @id @default(uuid())
+  organization_id String
+  flow_id         String
+  document_type   String
+  document_id     String
+  status          String
   current_step_no Int              @default(1)
   started_at      DateTime
   completed_at    DateTime?
   createdAt       DateTime         @map("created_at")
   actions         ApprovalAction[]
-  approval_flows  approval_flows   @relation(fields: [flow_id], references: [id], onUpdate: Restrict, map: "fk_approval_instances_flow")
-  organizations   Organization     @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_approval_instances_org")
+  approval_flows  approval_flows   @relation(fields: [flow_id], references: [id], onUpdate: Restrict)
+  organizations   Organization     @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
 
   @@unique([organization_id, document_type, document_id], map: "uq_approval_instances_doc")
   @@index([flow_id], map: "idx_fk_approval_instances_flow")
@@ -529,15 +509,15 @@ model ApprovalInstance {
 }
 
 model ApprovalAction {
-  id                 String           @id @default(uuid()) @db.Char(36)
-  approvalInstanceId String           @map("approval_instance_id") @db.Char(36)
+  id                 String           @id @default(uuid())
+  approvalInstanceId String           @map("approval_instance_id")
   step_no            Int
-  action             String           @db.VarChar(20)
-  acted_by           String           @db.Char(36)
+  action             String
+  acted_by           String
   acted_at           DateTime
-  comment            String?          @db.VarChar(1000)
-  approvalInstance   ApprovalInstance @relation(fields: [approvalInstanceId], references: [id], onUpdate: Restrict, map: "fk_approval_actions_instance")
-  users              User             @relation(fields: [acted_by], references: [id], onUpdate: Restrict, map: "fk_approval_actions_user")
+  comment            String?
+  approvalInstance   ApprovalInstance @relation(fields: [approvalInstanceId], references: [id], onUpdate: Restrict)
+  users              User             @relation(fields: [acted_by], references: [id], onUpdate: Restrict)
 
   @@index([acted_by], map: "idx_fk_approval_actions_user")
   @@index([approvalInstanceId], map: "idx_approval_actions_instance")
@@ -545,19 +525,19 @@ model ApprovalAction {
 }
 
 model AttachmentFile {
-  id              String       @id @default(uuid()) @db.Char(36)
-  organization_id String       @db.Char(36)
-  entity_name     String       @db.VarChar(120)
-  entity_id       String       @db.Char(36)
-  fileName        String       @map("file_name") @db.VarChar(255)
-  mimeType        String       @map("mime_type") @db.VarChar(120)
+  id              String       @id @default(uuid())
+  organization_id String
+  entity_name     String
+  entity_id       String
+  fileName        String       @map("file_name")
+  mimeType        String       @map("mime_type")
   file_size       BigInt
-  storageKey      String       @map("storage_key") @db.VarChar(500)
-  file_hash       String       @db.VarChar(128)
-  created_by      String?      @db.Char(36)
+  storageKey      String       @map("storage_key")
+  file_hash       String
+  created_by      String?
   createdAt       DateTime     @map("created_at")
-  users           User?        @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_attachment_files_created_by")
-  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_attachment_files_org")
+  users           User?        @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
 
   @@unique([organization_id, file_hash, storageKey], map: "uq_attachment_files_hash_key")
   @@index([created_by], map: "idx_fk_attachment_files_created_by")
@@ -566,20 +546,20 @@ model AttachmentFile {
 }
 
 model BankStatement {
-  id                   String              @id @default(uuid()) @db.Char(36)
-  organizationId       String              @map("organization_id") @db.Char(36)
-  bank_account_id      String              @db.Char(36)
-  statementNo          String?             @map("statement_no") @db.VarChar(64)
-  statementDate        DateTime            @map("statement_date") @db.Date
-  openingBalance       Decimal             @default(0.00) @map("opening_balance") @db.Decimal(18, 2)
-  closingBalance       Decimal             @default(0.00) @map("closing_balance") @db.Decimal(18, 2)
-  source_file_name     String?             @db.VarChar(255)
-  source_file_hash     String?             @db.VarChar(128)
-  status               String              @db.VarChar(20)
+  id                   String              @id @default(uuid())
+  organizationId       String              @map("organization_id")
+  bank_account_id      String
+  statementNo          String?             @map("statement_no")
+  statementDate        DateTime            @map("statement_date")
+  openingBalance       Decimal             @default(0.00) @map("opening_balance")
+  closingBalance       Decimal             @default(0.00) @map("closing_balance")
+  source_file_name     String?
+  source_file_hash     String?
+  status               String
   importedAt           DateTime            @map("imported_at")
   bank_statement_lines BankStatementLine[]
-  bank_accounts        bank_accounts       @relation(fields: [bank_account_id], references: [id], onUpdate: Restrict, map: "fk_bank_statements_bank_account")
-  organization         Organization        @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_bank_statements_org")
+  bank_accounts        bank_accounts       @relation(fields: [bank_account_id], references: [id], onUpdate: Restrict)
+  organization         Organization        @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
 
   @@index([organizationId], map: "idx_fk_bank_statements_org")
   @@index([bank_account_id], map: "idx_bank_statements_bank_account")
@@ -587,19 +567,19 @@ model BankStatement {
 }
 
 model BankStatementLine {
-  id                          String                    @id @default(uuid()) @db.Char(36)
-  statement_id                String                    @db.Char(36)
+  id                          String                    @id @default(uuid())
+  statement_id                String
   lineNo                      Int                       @map("line_no")
-  value_date                  DateTime?                 @db.Date
-  transactionDate             DateTime?                 @map("transaction_date") @db.Date
-  description                 String                    @db.VarChar(1000)
-  referenceNo                 String?                   @map("reference_no") @db.VarChar(128)
-  debitAmount                 Decimal                   @default(0.00) @map("debit_amount") @db.Decimal(18, 2)
-  creditAmount                Decimal                   @default(0.00) @map("credit_amount") @db.Decimal(18, 2)
-  balance_after               Decimal?                  @db.Decimal(18, 2)
-  matched_status              MatchingStatus            @default(unmatched)
+  value_date                  DateTime?
+  transactionDate             DateTime?                 @map("transaction_date")
+  description                 String
+  referenceNo                 String?                   @map("reference_no")
+  debitAmount                 Decimal                   @default(0.00) @map("debit_amount")
+  creditAmount                Decimal                   @default(0.00) @map("credit_amount")
+  balance_after               Decimal?
+  matched_status              String            @default("unmatched")
   bank_reconciliation_matches BankReconciliationMatch[]
-  bank_statements             BankStatement             @relation(fields: [statement_id], references: [id], onUpdate: Restrict, map: "fk_bank_statement_lines_statement")
+  bank_statements             BankStatement             @relation(fields: [statement_id], references: [id], onUpdate: Restrict)
 
   @@unique([statement_id, lineNo], map: "uq_bank_statement_lines_statement_line")
   @@index([statement_id, matched_status], map: "idx_bank_statement_lines_statement_status")
@@ -607,16 +587,16 @@ model BankStatementLine {
 }
 
 model BankReconciliationMatch {
-  id                   String            @id @default(uuid()) @db.Char(36)
-  statement_line_id    String            @db.Char(36)
-  voucherId            String            @map("voucher_id") @db.Char(36)
-  matchedAmount        Decimal           @map("matched_amount") @db.Decimal(18, 2)
-  matchedBy            String?           @map("matched_by") @db.Char(36)
+  id                   String            @id @default(uuid())
+  statement_line_id    String
+  voucherId            String            @map("voucher_id")
+  matchedAmount        Decimal           @map("matched_amount")
+  matchedBy            String?           @map("matched_by")
   matchedAt            DateTime          @map("matched_at")
-  note                 String?           @db.VarChar(255)
-  bank_statement_lines BankStatementLine @relation(fields: [statement_line_id], references: [id], onUpdate: Restrict, map: "fk_bank_reconciliation_matches_line")
-  users                User?             @relation(fields: [matchedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_bank_reconciliation_matches_user")
-  voucher              Voucher           @relation(fields: [voucherId], references: [id], onUpdate: Restrict, map: "fk_bank_reconciliation_matches_voucher")
+  note                 String?
+  bank_statement_lines BankStatementLine @relation(fields: [statement_line_id], references: [id], onUpdate: Restrict)
+  users                User?             @relation(fields: [matchedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voucher              Voucher           @relation(fields: [voucherId], references: [id], onUpdate: Restrict)
 
   @@unique([statement_line_id, voucherId], map: "uq_bank_reconciliation_matches_line_voucher")
   @@index([matchedBy], map: "idx_fk_bank_reconciliation_matches_user")
@@ -625,20 +605,20 @@ model BankReconciliationMatch {
 }
 
 model AuditEvent {
-  id             String       @id @default(uuid()) @db.Char(36)
-  organizationId String       @map("organization_id") @db.Char(36)
-  actorUserId    String?      @map("actor_user_id") @db.Char(36)
-  action         String       @db.VarChar(120)
-  entityName     String       @map("entity_name") @db.VarChar(120)
-  entityId       String       @map("entity_id") @db.Char(36)
-  before_data    String?      @db.Text
-  after_data     String?      @db.Text
-  ipAddress      String?      @map("ip_address") @db.VarChar(45)
-  user_agent     String?      @db.VarChar(500)
-  request_id     String?      @db.VarChar(128)
+  id             String       @id @default(uuid())
+  organizationId String       @map("organization_id")
+  actorUserId    String?      @map("actor_user_id")
+  action         String
+  entityName     String       @map("entity_name")
+  entityId       String       @map("entity_id")
+  before_data    String?
+  after_data     String?
+  ipAddress      String?      @map("ip_address")
+  user_agent     String?
+  request_id     String?
   createdAt      DateTime     @map("created_at")
-  users          User?        @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_audit_events_actor_user")
-  organization   Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_audit_events_org")
+  users          User?        @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organization   Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
 
   @@index([actorUserId], map: "idx_fk_audit_events_actor_user")
   @@index([organizationId, action, createdAt], map: "idx_audit_events_action_created")
@@ -648,19 +628,19 @@ model AuditEvent {
 }
 
 model AiJob {
-  id             String           @id @default(uuid()) @db.Char(36)
-  organizationId String           @map("organization_id") @db.Char(36)
-  jobType        String           @map("job_type") @db.VarChar(80)
-  input_ref      String?          @db.VarChar(255)
-  status         String           @db.VarChar(20)
+  id             String           @id @default(uuid())
+  organizationId String           @map("organization_id")
+  jobType        String           @map("job_type")
+  input_ref      String?
+  status         String
   started_at     DateTime?
   ended_at       DateTime?
-  error_message  String?          @db.Text
-  created_by     String?          @db.Char(36)
+  error_message  String?
+  created_by     String?
   createdAt      DateTime         @map("created_at")
   ai_job_outputs ai_job_outputs[]
-  users          User?            @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ai_jobs_created_by")
-  organization   Organization     @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_ai_jobs_org")
+  users          User?            @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
 
   @@index([created_by], map: "idx_fk_ai_jobs_created_by")
   @@index([organizationId, status], map: "idx_ai_jobs_org_status")
@@ -669,29 +649,29 @@ model AiJob {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model ai_job_outputs {
-  id          String   @id @db.Char(36)
-  ai_job_id   String   @db.Char(36)
-  output_type String   @db.VarChar(80)
-  payload     String   @db.Text
-  confidence  Decimal? @db.Decimal(5, 4)
+  id          String   @id
+  ai_job_id   String
+  output_type String
+  payload     String
+  confidence  Decimal?
   created_at  DateTime
-  ai_jobs     AiJob    @relation(fields: [ai_job_id], references: [id], onUpdate: Restrict, map: "fk_ai_job_outputs_job")
+  ai_jobs     AiJob    @relation(fields: [ai_job_id], references: [id], onUpdate: Restrict)
 
   @@index([ai_job_id], map: "idx_fk_ai_job_outputs_job")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model approval_flow_steps {
-  id               String         @id @db.Char(36)
-  flow_id          String         @db.Char(36)
+  id               String         @id
+  flow_id          String
   step_no          Int
-  approver_role_id String?        @db.Char(36)
-  approver_user_id String?        @db.Char(36)
+  approver_role_id String?
+  approver_user_id String?
   deadline_hours   Int?
   required         Boolean        @default(true)
-  approval_flows   approval_flows @relation(fields: [flow_id], references: [id], onUpdate: Restrict, map: "fk_approval_flow_steps_flow")
-  roles            Role?          @relation(fields: [approver_role_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_approval_flow_steps_role")
-  users            User?          @relation(fields: [approver_user_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_approval_flow_steps_user")
+  approval_flows   approval_flows @relation(fields: [flow_id], references: [id], onUpdate: Restrict)
+  roles            Role?          @relation(fields: [approver_role_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  users            User?          @relation(fields: [approver_user_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([flow_id, step_no], map: "uq_approval_flow_steps_flow_step")
   @@index([approver_role_id], map: "idx_fk_approval_flow_steps_role")
@@ -700,15 +680,15 @@ model approval_flow_steps {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model approval_flows {
-  id                  String                @id @db.Char(36)
-  organization_id     String                @db.Char(36)
-  document_type       String                @db.VarChar(40)
-  name                String                @db.VarChar(255)
+  id                  String                @id
+  organization_id     String
+  document_type       String
+  name                String
   is_active           Boolean               @default(true)
   created_at          DateTime
   updated_at          DateTime
   approval_flow_steps approval_flow_steps[]
-  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_approval_flows_org")
+  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
   approval_instances  ApprovalInstance[]
 
   @@unique([organization_id, document_type, name], map: "uq_approval_flows_org_doc_name")
@@ -716,15 +696,15 @@ model approval_flows {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model asset_movements {
-  id               String           @id @db.Char(36)
-  asset_id         String           @db.Char(36)
-  movement_type    String           @db.VarChar(40)
-  movement_date    DateTime         @db.Date
-  amount           Decimal          @db.Decimal(18, 2)
-  journal_entry_id String?          @db.Char(36)
-  memo             String?          @db.VarChar(500)
-  fixed_assets     fixed_assets     @relation(fields: [asset_id], references: [id], onUpdate: Restrict, map: "fk_asset_movements_asset")
-  journal_entries  journal_entries? @relation(fields: [journal_entry_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_asset_movements_journal_entry")
+  id               String           @id
+  asset_id         String
+  movement_type    String
+  movement_date    DateTime
+  amount           Decimal
+  journal_entry_id String?
+  memo             String?
+  fixed_assets     fixed_assets     @relation(fields: [asset_id], references: [id], onUpdate: Restrict)
+  journal_entries  journal_entries? @relation(fields: [journal_entry_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([journal_entry_id], map: "idx_fk_asset_movements_journal_entry")
   @@index([asset_id], map: "idx_asset_movements_asset")
@@ -732,22 +712,22 @@ model asset_movements {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model bank_accounts {
-  id                  String                @id @db.Char(36)
-  organization_id     String                @db.Char(36)
-  bank_name           String                @db.VarChar(255)
-  account_no          String                @db.VarChar(128)
-  account_holder      String                @db.VarChar(255)
-  currency_code       String                @default("VND") @db.VarChar(8)
-  branch_name         String?               @db.VarChar(255)
-  status              String                @db.VarChar(20)
-  source_system_id    String?               @db.Char(36)
-  source_record_id    String?               @db.VarChar(128)
+  id                  String                @id
+  organization_id     String
+  bank_name           String
+  account_no          String
+  account_holder      String
+  currency_code       String                @default("VND")
+  branch_name         String?
+  status              String
+  source_system_id    String?
+  source_record_id    String?
   source_updated_at   DateTime?
-  source_checksum     String?               @db.VarChar(128)
+  source_checksum     String?
   created_at          DateTime
   updated_at          DateTime
-  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_bank_accounts_org")
-  source_systems      SourceSystem?         @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_bank_accounts_source")
+  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  source_systems      SourceSystem?         @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   bank_statements     BankStatement[]
   journal_entry_lines journal_entry_lines[]
   vouchers            Voucher[]
@@ -759,27 +739,27 @@ model bank_accounts {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model contracts {
-  id                               String                             @id @db.Char(36)
-  organization_id                  String                             @db.Char(36)
-  contract_no                      String                             @db.VarChar(64)
-  contract_name                    String                             @db.VarChar(255)
-  counterparty_type                String                             @db.VarChar(20)
-  customer_id                      String?                            @db.Char(36)
-  supplier_id                      String?                            @db.Char(36)
-  signed_date                      DateTime?                          @db.Date
-  start_date                       DateTime?                          @db.Date
-  end_date                         DateTime?                          @db.Date
-  status                           String                             @db.VarChar(20)
-  source_system_id                 String?                            @db.Char(36)
-  source_record_id                 String?                            @db.VarChar(128)
+  id                               String                             @id
+  organization_id                  String
+  contract_no                      String
+  contract_name                    String
+  counterparty_type                String
+  customer_id                      String?
+  supplier_id                      String?
+  signed_date                      DateTime?
+  start_date                       DateTime?
+  end_date                         DateTime?
+  status                           String
+  source_system_id                 String?
+  source_record_id                 String?
   source_updated_at                DateTime?
-  source_checksum                  String?                            @db.VarChar(128)
+  source_checksum                  String?
   created_at                       DateTime
   updated_at                       DateTime
-  customers                        Customer?                          @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_contracts_customer")
-  organizations                    Organization                       @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_contracts_org")
-  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_contracts_source")
-  suppliers                        Supplier?                          @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_contracts_supplier")
+  customers                        Customer?                          @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organizations                    Organization                       @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  suppliers                        Supplier?                          @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   journal_entry_lines              journal_entry_lines[]
   ledger_balances                  ledger_balances[]
   opening_balance_account_lines    opening_balance_account_lines[]
@@ -795,23 +775,23 @@ model contracts {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model cost_items {
-  id                  String                @id @db.Char(36)
-  organization_id     String                @db.Char(36)
-  code                String                @db.VarChar(64)
-  name                String                @db.VarChar(255)
-  parent_id           String?               @db.Char(36)
-  cost_group          String                @db.VarChar(20)
-  status              String                @db.VarChar(20)
-  source_system_id    String?               @db.Char(36)
-  source_record_id    String?               @db.VarChar(128)
+  id                  String                @id
+  organization_id     String
+  code                String
+  name                String
+  parent_id           String?
+  cost_group          String
+  status              String
+  source_system_id    String?
+  source_record_id    String?
   source_updated_at   DateTime?
-  source_checksum     String?               @db.VarChar(128)
+  source_checksum     String?
   created_at          DateTime
   updated_at          DateTime
-  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_cost_items_org")
-  cost_items          cost_items?           @relation("cost_itemsTocost_items", fields: [parent_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_cost_items_parent")
+  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  cost_items          cost_items?           @relation("cost_itemsTocost_items", fields: [parent_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   other_cost_items    cost_items[]          @relation("cost_itemsTocost_items")
-  source_systems      SourceSystem?         @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_cost_items_source")
+  source_systems      SourceSystem?         @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   journal_entry_lines journal_entry_lines[]
   voucher_lines       VoucherLine[]
 
@@ -822,14 +802,14 @@ model cost_items {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model depreciation_lines {
-  id                  String            @id @db.Char(36)
-  depreciation_run_id String            @db.Char(36)
-  asset_id            String            @db.Char(36)
-  amount              Decimal           @db.Decimal(18, 2)
-  journal_entry_id    String?           @db.Char(36)
-  fixed_assets        fixed_assets      @relation(fields: [asset_id], references: [id], onUpdate: Restrict, map: "fk_depreciation_lines_asset")
-  journal_entries     journal_entries?  @relation(fields: [journal_entry_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_depreciation_lines_journal_entry")
-  depreciation_runs   depreciation_runs @relation(fields: [depreciation_run_id], references: [id], onUpdate: Restrict, map: "fk_depreciation_lines_run")
+  id                  String            @id
+  depreciation_run_id String
+  asset_id            String
+  amount              Decimal
+  journal_entry_id    String?
+  fixed_assets        fixed_assets      @relation(fields: [asset_id], references: [id], onUpdate: Restrict)
+  journal_entries     journal_entries?  @relation(fields: [journal_entry_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  depreciation_runs   depreciation_runs @relation(fields: [depreciation_run_id], references: [id], onUpdate: Restrict)
 
   @@index([asset_id], map: "idx_fk_depreciation_lines_asset")
   @@index([journal_entry_id], map: "idx_fk_depreciation_lines_journal_entry")
@@ -838,16 +818,16 @@ model depreciation_lines {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model depreciation_runs {
-  id                 String               @id @db.Char(36)
-  organization_id    String               @db.Char(36)
+  id                 String               @id
+  organization_id    String
   period_year        Int
   period_month       Int
-  status             String               @db.VarChar(20)
+  status             String
   run_at             DateTime
-  created_by         String?              @db.Char(36)
+  created_by         String?
   depreciation_lines depreciation_lines[]
-  users              User?                @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_depreciation_runs_created_by")
-  organizations      Organization         @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_depreciation_runs_org")
+  users              User?                @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organizations      Organization         @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
 
   @@unique([organization_id, period_year, period_month], map: "uq_depreciation_runs_period")
   @@index([created_by], map: "idx_fk_depreciation_runs_created_by")
@@ -855,21 +835,21 @@ model depreciation_runs {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model employees {
-  id                            String                          @id @db.Char(36)
-  organization_id               String                          @db.Char(36)
-  code                          String                          @db.VarChar(64)
-  full_name                     String                          @db.VarChar(255)
-  department_name               String?                         @db.VarChar(255)
-  position_name                 String?                         @db.VarChar(255)
-  status                        String                          @db.VarChar(20)
-  source_system_id              String?                         @db.Char(36)
-  source_record_id              String?                         @db.VarChar(128)
+  id                            String                          @id
+  organization_id               String
+  code                          String
+  full_name                     String
+  department_name               String?
+  position_name                 String?
+  status                        String
+  source_system_id              String?
+  source_record_id              String?
   source_updated_at             DateTime?
-  source_checksum               String?                         @db.VarChar(128)
+  source_checksum               String?
   created_at                    DateTime
   updated_at                    DateTime
-  organizations                 Organization                    @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_employees_org")
-  source_systems                SourceSystem?                   @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_employees_source")
+  organizations                 Organization                    @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  source_systems                SourceSystem?                   @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   journal_entry_lines           journal_entry_lines[]
   opening_balance_account_lines opening_balance_account_lines[]
   voucher_lines                 VoucherLine[]
@@ -880,25 +860,25 @@ model employees {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model fixed_assets {
-  id                  String               @id @db.Char(36)
-  organization_id     String               @db.Char(36)
-  asset_code          String               @db.VarChar(64)
-  asset_name          String               @db.VarChar(255)
-  asset_category      String               @db.VarChar(255)
-  acquisition_date    DateTime             @db.Date
-  original_cost       Decimal              @db.Decimal(18, 2)
-  residual_value      Decimal              @default(0.00) @db.Decimal(18, 2)
+  id                  String               @id
+  organization_id     String
+  asset_code          String
+  asset_name          String
+  asset_category      String
+  acquisition_date    DateTime
+  original_cost       Decimal
+  residual_value      Decimal              @default(0.00)
   useful_life_months  Int
-  depreciation_method String               @db.VarChar(40)
-  status              String               @db.VarChar(20)
-  source_system_id    String?              @db.Char(36)
-  source_record_id    String?              @db.VarChar(128)
+  depreciation_method String
+  status              String
+  source_system_id    String?
+  source_record_id    String?
   created_at          DateTime
   updated_at          DateTime
   asset_movements     asset_movements[]
   depreciation_lines  depreciation_lines[]
-  organizations       Organization         @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_fixed_assets_org")
-  source_systems      SourceSystem?        @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_fixed_assets_source")
+  organizations       Organization         @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  source_systems      SourceSystem?        @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organization_id, asset_code], map: "uq_fixed_assets_org_code")
   @@index([source_system_id, source_record_id], map: "idx_fixed_assets_source")
@@ -906,20 +886,20 @@ model fixed_assets {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model inventory_balances {
-  id              String       @id @db.Char(36)
-  organization_id String       @db.Char(36)
-  snapshot_date   DateTime     @db.Date
-  item_id         String       @db.Char(36)
-  warehouse_id    String       @db.Char(36)
-  lot_no          String?      @db.VarChar(128)
-  opening_qty     Decimal      @default(0.0000) @db.Decimal(18, 4)
-  in_qty          Decimal      @default(0.0000) @db.Decimal(18, 4)
-  out_qty         Decimal      @default(0.0000) @db.Decimal(18, 4)
-  closing_qty     Decimal      @default(0.0000) @db.Decimal(18, 4)
-  closing_cost    Decimal      @default(0.00) @db.Decimal(18, 2)
-  items           items        @relation(fields: [item_id], references: [id], onUpdate: Restrict, map: "fk_inventory_balances_item")
-  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_inventory_balances_org")
-  warehouses      warehouses   @relation(fields: [warehouse_id], references: [id], onUpdate: Restrict, map: "fk_inventory_balances_warehouse")
+  id              String       @id
+  organization_id String
+  snapshot_date   DateTime
+  item_id         String
+  warehouse_id    String
+  lot_no          String?
+  opening_qty     Decimal      @default(0.0000)
+  in_qty          Decimal      @default(0.0000)
+  out_qty         Decimal      @default(0.0000)
+  closing_qty     Decimal      @default(0.0000)
+  closing_cost    Decimal      @default(0.00)
+  items           items        @relation(fields: [item_id], references: [id], onUpdate: Restrict)
+  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  warehouses      warehouses   @relation(fields: [warehouse_id], references: [id], onUpdate: Restrict)
 
   @@unique([organization_id, snapshot_date, item_id, warehouse_id, lot_no], map: "uq_inventory_balances_snapshot")
   @@index([item_id], map: "idx_fk_inventory_balances_item")
@@ -928,19 +908,19 @@ model inventory_balances {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model inventory_document_lines {
-  id                    String              @id @db.Char(36)
-  inventory_document_id String              @db.Char(36)
+  id                    String              @id
+  inventory_document_id String
   line_no               Int
-  item_id               String              @db.Char(36)
-  warehouse_id          String              @db.Char(36)
-  qty_in                Decimal             @default(0.0000) @db.Decimal(18, 4)
-  qty_out               Decimal             @default(0.0000) @db.Decimal(18, 4)
-  unit_cost             Decimal?            @db.Decimal(18, 4)
-  lot_no                String?             @db.VarChar(128)
-  memo                  String?             @db.VarChar(500)
-  inventory_documents   inventory_documents @relation(fields: [inventory_document_id], references: [id], onUpdate: Restrict, map: "fk_inventory_document_lines_doc")
-  items                 items               @relation(fields: [item_id], references: [id], onUpdate: Restrict, map: "fk_inventory_document_lines_item")
-  warehouses            warehouses          @relation(fields: [warehouse_id], references: [id], onUpdate: Restrict, map: "fk_inventory_document_lines_warehouse")
+  item_id               String
+  warehouse_id          String
+  qty_in                Decimal             @default(0.0000)
+  qty_out               Decimal             @default(0.0000)
+  unit_cost             Decimal?
+  lot_no                String?
+  memo                  String?
+  inventory_documents   inventory_documents @relation(fields: [inventory_document_id], references: [id], onUpdate: Restrict)
+  items                 items               @relation(fields: [item_id], references: [id], onUpdate: Restrict)
+  warehouses            warehouses          @relation(fields: [warehouse_id], references: [id], onUpdate: Restrict)
 
   @@unique([inventory_document_id, line_no], map: "uq_inventory_document_lines_doc_line")
   @@index([item_id], map: "idx_fk_inventory_document_lines_item")
@@ -949,18 +929,18 @@ model inventory_document_lines {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model inventory_documents {
-  id                       String                     @id @db.Char(36)
-  organization_id          String                     @db.Char(36)
-  document_type            String                     @db.VarChar(40)
-  document_no              String                     @db.VarChar(64)
-  document_date            DateTime                   @db.Date
-  status                   String                     @db.VarChar(20)
-  source_voucher_id        String?                    @db.Char(36)
+  id                       String                     @id
+  organization_id          String
+  document_type            String
+  document_no              String
+  document_date            DateTime
+  status                   String
+  source_voucher_id        String?
   created_at               DateTime
   updated_at               DateTime
   inventory_document_lines inventory_document_lines[]
-  organizations            Organization               @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_inventory_documents_org")
-  vouchers                 Voucher?                   @relation(fields: [source_voucher_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_inventory_documents_source_voucher")
+  organizations            Organization               @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  vouchers                 Voucher?                   @relation(fields: [source_voucher_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organization_id, document_type, document_no], map: "uq_inventory_documents_org_type_no")
   @@index([source_voucher_id], map: "idx_fk_inventory_documents_source_voucher")
@@ -968,16 +948,16 @@ model inventory_documents {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model item_categories {
-  id                    String            @id @db.Char(36)
-  organization_id       String            @db.Char(36)
-  code                  String            @db.VarChar(64)
-  name                  String            @db.VarChar(255)
-  parent_id             String?           @db.Char(36)
-  status                String            @db.VarChar(20)
+  id                    String            @id
+  organization_id       String
+  code                  String
+  name                  String
+  parent_id             String?
+  status                String
   created_at            DateTime
   updated_at            DateTime
-  organizations         Organization      @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_item_categories_org")
-  item_categories       item_categories?  @relation("item_categoriesToitem_categories", fields: [parent_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_item_categories_parent")
+  organizations         Organization      @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  item_categories       item_categories?  @relation("item_categoriesToitem_categories", fields: [parent_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   other_item_categories item_categories[] @relation("item_categoriesToitem_categories")
   items                 items[]
 
@@ -987,29 +967,29 @@ model item_categories {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model items {
-  id                              String                            @id @db.Char(36)
-  organization_id                 String                            @db.Char(36)
-  code                            String                            @db.VarChar(64)
-  name                            String                            @db.VarChar(255)
-  item_type                       String                            @db.VarChar(30)
-  category_id                     String?                           @db.Char(36)
-  uom_id                          String?                           @db.Char(36)
-  barcode                         String?                           @db.VarChar(128)
+  id                              String                            @id
+  organization_id                 String
+  code                            String
+  name                            String
+  item_type                       String
+  category_id                     String?
+  uom_id                          String?
+  barcode                         String?
   is_inventory_item               Boolean                           @default(true)
   is_service_item                 Boolean                           @default(false)
-  status                          String                            @db.VarChar(20)
-  source_system_id                String?                           @db.Char(36)
-  source_record_id                String?                           @db.VarChar(128)
+  status                          String
+  source_system_id                String?
+  source_record_id                String?
   source_updated_at               DateTime?
-  source_checksum                 String?                           @db.VarChar(128)
+  source_checksum                 String?
   created_at                      DateTime
   updated_at                      DateTime
   inventory_balances              inventory_balances[]
   inventory_document_lines        inventory_document_lines[]
-  item_categories                 item_categories?                  @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_items_category")
-  organizations                   Organization                      @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_items_org")
-  source_systems                  SourceSystem?                     @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_items_source")
-  units_of_measure                units_of_measure?                 @relation(fields: [uom_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_items_uom")
+  item_categories                 item_categories?                  @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organizations                   Organization                      @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  source_systems                  SourceSystem?                     @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  units_of_measure                units_of_measure?                 @relation(fields: [uom_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   journal_entry_lines             journal_entry_lines[]
   opening_balance_account_lines   opening_balance_account_lines[]
   opening_balance_inventory_lines opening_balance_inventory_lines[]
@@ -1023,22 +1003,22 @@ model items {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model journal_entries {
-  id                  String                @id @db.Char(36)
-  organization_id     String                @db.Char(36)
-  entry_no            String                @db.VarChar(64)
-  entry_date          DateTime              @db.Date
-  source_type         String                @db.VarChar(40)
-  source_id           String?               @db.Char(36)
-  status              String                @db.VarChar(20)
-  description         String?               @db.VarChar(1000)
+  id                  String                @id
+  organization_id     String
+  entry_no            String
+  entry_date          DateTime
+  source_type         String
+  source_id           String?
+  status              String
+  description         String?
   posted_at           DateTime?
-  created_by          String?               @db.Char(36)
+  created_by          String?
   created_at          DateTime
   updated_at          DateTime
   asset_movements     asset_movements[]
   depreciation_lines  depreciation_lines[]
-  users               User?                 @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entries_created_by")
-  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_journal_entries_org")
+  users               User?                 @relation(fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
   journal_entry_lines journal_entry_lines[]
   prepaid_allocations prepaid_allocations[]
 
@@ -1049,31 +1029,31 @@ model journal_entries {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model journal_entry_lines {
-  id               String          @id @db.Char(36)
-  journal_entry_id String          @db.Char(36)
+  id               String          @id
+  journal_entry_id String
   line_no          Int
-  account_id       String          @db.Char(36)
-  customer_id      String?         @db.Char(36)
-  supplier_id      String?         @db.Char(36)
-  employee_id      String?         @db.Char(36)
-  contract_id      String?         @db.Char(36)
-  cost_item_id     String?         @db.Char(36)
-  warehouse_id     String?         @db.Char(36)
-  bank_account_id  String?         @db.Char(36)
-  item_id          String?         @db.Char(36)
-  debit_amount     Decimal         @default(0.00) @db.Decimal(18, 2)
-  credit_amount    Decimal         @default(0.00) @db.Decimal(18, 2)
-  memo             String?         @db.VarChar(500)
-  accounts         Account         @relation(fields: [account_id], references: [id], onUpdate: Restrict, map: "fk_journal_entry_lines_account")
-  bank_accounts    bank_accounts?  @relation(fields: [bank_account_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_bank_account")
-  contracts        contracts?      @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_contract")
-  cost_items       cost_items?     @relation(fields: [cost_item_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_cost_item")
-  customers        Customer?       @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_customer")
-  employees        employees?      @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_employee")
-  journal_entries  journal_entries @relation(fields: [journal_entry_id], references: [id], onUpdate: Restrict, map: "fk_journal_entry_lines_entry")
-  items            items?          @relation(fields: [item_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_item")
-  suppliers        Supplier?       @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_supplier")
-  warehouses       warehouses?     @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_journal_entry_lines_warehouse")
+  account_id       String
+  customer_id      String?
+  supplier_id      String?
+  employee_id      String?
+  contract_id      String?
+  cost_item_id     String?
+  warehouse_id     String?
+  bank_account_id  String?
+  item_id          String?
+  debit_amount     Decimal         @default(0.00)
+  credit_amount    Decimal         @default(0.00)
+  memo             String?
+  accounts         Account         @relation(fields: [account_id], references: [id], onUpdate: Restrict)
+  bank_accounts    bank_accounts?  @relation(fields: [bank_account_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contracts        contracts?      @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cost_items       cost_items?     @relation(fields: [cost_item_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customers        Customer?       @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employees        employees?      @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  journal_entries  journal_entries @relation(fields: [journal_entry_id], references: [id], onUpdate: Restrict)
+  items            items?          @relation(fields: [item_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  suppliers        Supplier?       @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouses       warehouses?     @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([journal_entry_id, line_no], map: "uq_journal_entry_lines_entry_line")
   @@index([bank_account_id], map: "idx_fk_journal_entry_lines_bank_account")
@@ -1089,28 +1069,28 @@ model journal_entry_lines {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model ledger_balances {
-  id              String       @id @db.Char(36)
-  organization_id String       @db.Char(36)
+  id              String       @id
+  organization_id String
   period_year     Int
   period_month    Int
-  account_id      String       @db.Char(36)
-  customer_id     String?      @db.Char(36)
-  supplier_id     String?      @db.Char(36)
-  warehouse_id    String?      @db.Char(36)
-  contract_id     String?      @db.Char(36)
-  opening_debit   Decimal      @default(0.00) @db.Decimal(18, 2)
-  opening_credit  Decimal      @default(0.00) @db.Decimal(18, 2)
-  period_debit    Decimal      @default(0.00) @db.Decimal(18, 2)
-  period_credit   Decimal      @default(0.00) @db.Decimal(18, 2)
-  closing_debit   Decimal      @default(0.00) @db.Decimal(18, 2)
-  closing_credit  Decimal      @default(0.00) @db.Decimal(18, 2)
+  account_id      String
+  customer_id     String?
+  supplier_id     String?
+  warehouse_id    String?
+  contract_id     String?
+  opening_debit   Decimal      @default(0.00)
+  opening_credit  Decimal      @default(0.00)
+  period_debit    Decimal      @default(0.00)
+  period_credit   Decimal      @default(0.00)
+  closing_debit   Decimal      @default(0.00)
+  closing_credit  Decimal      @default(0.00)
   calculated_at   DateTime
-  accounts        Account      @relation(fields: [account_id], references: [id], onUpdate: Restrict, map: "fk_ledger_balances_account")
-  contracts       contracts?   @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ledger_balances_contract")
-  customers       Customer?    @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ledger_balances_customer")
-  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_ledger_balances_org")
-  suppliers       Supplier?    @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ledger_balances_supplier")
-  warehouses      warehouses?  @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ledger_balances_warehouse")
+  accounts        Account      @relation(fields: [account_id], references: [id], onUpdate: Restrict)
+  contracts       contracts?   @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customers       Customer?    @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  suppliers       Supplier?    @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouses      warehouses?  @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([account_id], map: "idx_fk_ledger_balances_account")
   @@index([contract_id], map: "idx_fk_ledger_balances_contract")
@@ -1122,41 +1102,41 @@ model ledger_balances {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model materialized_metrics {
-  id              String       @id @db.Char(36)
-  organization_id String       @db.Char(36)
-  metric_code     String       @db.VarChar(64)
-  metric_date     DateTime     @db.Date
-  dimension_key   String?      @db.VarChar(255)
-  metric_value    Decimal      @db.Decimal(18, 4)
+  id              String       @id
+  organization_id String
+  metric_code     String
+  metric_date     DateTime
+  dimension_key   String?
+  metric_value    Decimal
   created_at      DateTime
-  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_materialized_metrics_org")
+  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
 
   @@unique([organization_id, metric_code, metric_date, dimension_key], map: "uq_materialized_metrics_org_metric_date_dim")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model opening_balance_account_lines {
-  id                      String                  @id @db.Char(36)
-  batch_id                String                  @db.Char(36)
-  account_id              String                  @db.Char(36)
-  customer_id             String?                 @db.Char(36)
-  supplier_id             String?                 @db.Char(36)
-  employee_id             String?                 @db.Char(36)
-  contract_id             String?                 @db.Char(36)
-  warehouse_id            String?                 @db.Char(36)
-  item_id                 String?                 @db.Char(36)
-  debit_amount            Decimal                 @default(0.00) @db.Decimal(18, 2)
-  credit_amount           Decimal                 @default(0.00) @db.Decimal(18, 2)
-  memo                    String?                 @db.VarChar(500)
+  id                      String                  @id
+  batch_id                String
+  account_id              String
+  customer_id             String?
+  supplier_id             String?
+  employee_id             String?
+  contract_id             String?
+  warehouse_id            String?
+  item_id                 String?
+  debit_amount            Decimal                 @default(0.00)
+  credit_amount           Decimal                 @default(0.00)
+  memo                    String?
   line_no                 Int
-  accounts                Account                 @relation(fields: [account_id], references: [id], onUpdate: Restrict, map: "fk_ob_account_lines_account")
-  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict, map: "fk_ob_account_lines_batch")
-  contracts               contracts?              @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_account_lines_contract")
-  customers               Customer?               @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_account_lines_customer")
-  employees               employees?              @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_account_lines_employee")
-  items                   items?                  @relation(fields: [item_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_account_lines_item")
-  suppliers               Supplier?               @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_account_lines_supplier")
-  warehouses              warehouses?             @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_account_lines_warehouse")
+  accounts                Account                 @relation(fields: [account_id], references: [id], onUpdate: Restrict)
+  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict)
+  contracts               contracts?              @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customers               Customer?               @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employees               employees?              @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  items                   items?                  @relation(fields: [item_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  suppliers               Supplier?               @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouses              warehouses?             @relation(fields: [warehouse_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([batch_id, line_no], map: "uq_opening_balance_account_lines_batch_line")
   @@index([contract_id], map: "idx_fk_ob_account_lines_contract")
@@ -1170,18 +1150,18 @@ model opening_balance_account_lines {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model opening_balance_batches {
-  id                               String                             @id @db.Char(36)
-  organization_id                  String                             @db.Char(36)
+  id                               String                             @id
+  organization_id                  String
   period_year                      Int
   period_month                     Int?
-  status                           String                             @db.VarChar(20)
-  source_system_id                 String?                            @db.Char(36)
-  source_record_id                 String?                            @db.VarChar(128)
+  status                           String
+  source_system_id                 String?
+  source_record_id                 String?
   created_at                       DateTime
   updated_at                       DateTime
   opening_balance_account_lines    opening_balance_account_lines[]
-  organizations                    Organization                       @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_opening_balance_batches_org")
-  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_opening_balance_batches_source")
+  organizations                    Organization                       @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  source_systems                   SourceSystem?                      @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   opening_balance_inventory_lines  opening_balance_inventory_lines[]
   opening_balance_payable_lines    opening_balance_payable_lines[]
   opening_balance_receivable_lines opening_balance_receivable_lines[]
@@ -1192,17 +1172,17 @@ model opening_balance_batches {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model opening_balance_inventory_lines {
-  id                      String                  @id @db.Char(36)
-  batch_id                String                  @db.Char(36)
-  item_id                 String                  @db.Char(36)
-  warehouse_id            String                  @db.Char(36)
-  lot_no                  String?                 @db.VarChar(128)
-  quantity                Decimal                 @db.Decimal(18, 4)
-  unit_cost               Decimal                 @db.Decimal(18, 4)
-  amount                  Decimal                 @db.Decimal(18, 2)
-  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict, map: "fk_ob_inventory_batch")
-  items                   items                   @relation(fields: [item_id], references: [id], onUpdate: Restrict, map: "fk_ob_inventory_item")
-  warehouses              warehouses              @relation(fields: [warehouse_id], references: [id], onUpdate: Restrict, map: "fk_ob_inventory_warehouse")
+  id                      String                  @id
+  batch_id                String
+  item_id                 String
+  warehouse_id            String
+  lot_no                  String?
+  quantity                Decimal
+  unit_cost               Decimal
+  amount                  Decimal
+  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict)
+  items                   items                   @relation(fields: [item_id], references: [id], onUpdate: Restrict)
+  warehouses              warehouses              @relation(fields: [warehouse_id], references: [id], onUpdate: Restrict)
 
   @@index([batch_id], map: "idx_fk_ob_inventory_batch")
   @@index([warehouse_id], map: "idx_fk_ob_inventory_warehouse")
@@ -1211,19 +1191,19 @@ model opening_balance_inventory_lines {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model opening_balance_payable_lines {
-  id                      String                  @id @db.Char(36)
-  batch_id                String                  @db.Char(36)
-  supplier_id             String                  @db.Char(36)
-  contract_id             String?                 @db.Char(36)
-  account_id              String                  @db.Char(36)
-  invoice_no              String?                 @db.VarChar(64)
-  due_date                DateTime?               @db.Date
-  amount                  Decimal                 @db.Decimal(18, 2)
-  memo                    String?                 @db.VarChar(500)
-  accounts                Account                 @relation(fields: [account_id], references: [id], onUpdate: Restrict, map: "fk_ob_payable_account")
-  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict, map: "fk_ob_payable_batch")
-  contracts               contracts?              @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_payable_contract")
-  suppliers               Supplier                @relation(fields: [supplier_id], references: [id], onUpdate: Restrict, map: "fk_ob_payable_supplier")
+  id                      String                  @id
+  batch_id                String
+  supplier_id             String
+  contract_id             String?
+  account_id              String
+  invoice_no              String?
+  due_date                DateTime?
+  amount                  Decimal
+  memo                    String?
+  accounts                Account                 @relation(fields: [account_id], references: [id], onUpdate: Restrict)
+  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict)
+  contracts               contracts?              @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  suppliers               Supplier                @relation(fields: [supplier_id], references: [id], onUpdate: Restrict)
 
   @@index([account_id], map: "idx_fk_ob_payable_account")
   @@index([batch_id], map: "idx_fk_ob_payable_batch")
@@ -1233,19 +1213,19 @@ model opening_balance_payable_lines {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model opening_balance_receivable_lines {
-  id                      String                  @id @db.Char(36)
-  batch_id                String                  @db.Char(36)
-  customer_id             String                  @db.Char(36)
-  contract_id             String?                 @db.Char(36)
-  account_id              String                  @db.Char(36)
-  invoice_no              String?                 @db.VarChar(64)
-  due_date                DateTime?               @db.Date
-  amount                  Decimal                 @db.Decimal(18, 2)
-  memo                    String?                 @db.VarChar(500)
-  accounts                Account                 @relation(fields: [account_id], references: [id], onUpdate: Restrict, map: "fk_ob_receivable_account")
-  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict, map: "fk_ob_receivable_batch")
-  contracts               contracts?              @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_ob_receivable_contract")
-  customers               Customer                @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "fk_ob_receivable_customer")
+  id                      String                  @id
+  batch_id                String
+  customer_id             String
+  contract_id             String?
+  account_id              String
+  invoice_no              String?
+  due_date                DateTime?
+  amount                  Decimal
+  memo                    String?
+  accounts                Account                 @relation(fields: [account_id], references: [id], onUpdate: Restrict)
+  opening_balance_batches opening_balance_batches @relation(fields: [batch_id], references: [id], onUpdate: Restrict)
+  contracts               contracts?              @relation(fields: [contract_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customers               Customer                @relation(fields: [customer_id], references: [id], onUpdate: Restrict)
 
   @@index([account_id], map: "idx_fk_ob_receivable_account")
   @@index([batch_id], map: "idx_fk_ob_receivable_batch")
@@ -1255,13 +1235,13 @@ model opening_balance_receivable_lines {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model prepaid_allocations {
-  id                 String           @id @db.Char(36)
-  prepaid_expense_id String           @db.Char(36)
-  allocation_date    DateTime         @db.Date
-  amount             Decimal          @db.Decimal(18, 2)
-  journal_entry_id   String?          @db.Char(36)
-  journal_entries    journal_entries? @relation(fields: [journal_entry_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_prepaid_allocations_journal_entry")
-  prepaid_expenses   prepaid_expenses @relation(fields: [prepaid_expense_id], references: [id], onUpdate: Restrict, map: "fk_prepaid_allocations_prepaid")
+  id                 String           @id
+  prepaid_expense_id String
+  allocation_date    DateTime
+  amount             Decimal
+  journal_entry_id   String?
+  journal_entries    journal_entries? @relation(fields: [journal_entry_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  prepaid_expenses   prepaid_expenses @relation(fields: [prepaid_expense_id], references: [id], onUpdate: Restrict)
 
   @@index([journal_entry_id], map: "idx_fk_prepaid_allocations_journal_entry")
   @@index([prepaid_expense_id], map: "idx_fk_prepaid_allocations_prepaid")
@@ -1269,19 +1249,19 @@ model prepaid_allocations {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model prepaid_expenses {
-  id                  String                @id @db.Char(36)
-  organization_id     String                @db.Char(36)
-  prepaid_code        String                @db.VarChar(64)
-  prepaid_name        String                @db.VarChar(255)
-  supplier_id         String?               @db.Char(36)
-  start_date          DateTime              @db.Date
-  end_date            DateTime              @db.Date
-  original_amount     Decimal               @db.Decimal(18, 2)
-  allocated_amount    Decimal               @default(0.00) @db.Decimal(18, 2)
-  status              String                @db.VarChar(20)
+  id                  String                @id
+  organization_id     String
+  prepaid_code        String
+  prepaid_name        String
+  supplier_id         String?
+  start_date          DateTime
+  end_date            DateTime
+  original_amount     Decimal
+  allocated_amount    Decimal               @default(0.00)
+  status              String
   prepaid_allocations prepaid_allocations[]
-  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_prepaid_expenses_org")
-  suppliers           Supplier?             @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_prepaid_expenses_supplier")
+  organizations       Organization          @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  suppliers           Supplier?             @relation(fields: [supplier_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organization_id, prepaid_code], map: "uq_prepaid_expenses_org_code")
   @@index([supplier_id], map: "idx_fk_prepaid_expenses_supplier")
@@ -1289,17 +1269,17 @@ model prepaid_expenses {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model report_snapshots {
-  id              String       @id @db.Char(36)
-  organization_id String       @db.Char(36)
-  report_code     String       @db.VarChar(64)
+  id              String       @id
+  organization_id String
+  report_code     String
   period_year     Int
   period_month    Int?
-  snapshot_key    String       @db.VarChar(255)
-  payload         String       @db.Text
+  snapshot_key    String
+  payload         String
   generated_at    DateTime
-  generated_by    String?      @db.Char(36)
-  users           User?        @relation(fields: [generated_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_report_snapshots_generated_by")
-  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_report_snapshots_org")
+  generated_by    String?
+  users           User?        @relation(fields: [generated_by], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
 
   @@unique([organization_id, report_code, snapshot_key], map: "uq_report_snapshots_org_report_key")
   @@index([generated_by], map: "idx_fk_report_snapshots_generated_by")
@@ -1307,31 +1287,31 @@ model report_snapshots {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model units_of_measure {
-  id              String       @id @db.Char(36)
-  organization_id String       @db.Char(36)
-  code            String       @db.VarChar(64)
-  name            String       @db.VarChar(255)
-  status          String       @db.VarChar(20)
+  id              String       @id
+  organization_id String
+  code            String
+  name            String
+  status          String
   created_at      DateTime
   updated_at      DateTime
   items           items[]
-  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_uom_org")
+  organizations   Organization @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
 
   @@unique([organization_id, code], map: "uq_uom_org_code")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model warehouses {
-  id                              String                            @id @db.Char(36)
-  organization_id                 String                            @db.Char(36)
-  code                            String                            @db.VarChar(64)
-  name                            String                            @db.VarChar(255)
-  location                        String?                           @db.VarChar(255)
-  status                          String                            @db.VarChar(20)
-  source_system_id                String?                           @db.Char(36)
-  source_record_id                String?                           @db.VarChar(128)
+  id                              String                            @id
+  organization_id                 String
+  code                            String
+  name                            String
+  location                        String?
+  status                          String
+  source_system_id                String?
+  source_record_id                String?
   source_updated_at               DateTime?
-  source_checksum                 String?                           @db.VarChar(128)
+  source_checksum                 String?
   created_at                      DateTime
   updated_at                      DateTime
   inventory_balances              inventory_balances[]
@@ -1341,43 +1321,43 @@ model warehouses {
   opening_balance_account_lines   opening_balance_account_lines[]
   opening_balance_inventory_lines opening_balance_inventory_lines[]
   voucher_lines                   VoucherLine[]
-  organizations                   Organization                      @relation(fields: [organization_id], references: [id], onUpdate: Restrict, map: "fk_warehouses_org")
-  source_systems                  SourceSystem?                     @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_warehouses_source")
+  organizations                   Organization                      @relation(fields: [organization_id], references: [id], onUpdate: Restrict)
+  source_systems                  SourceSystem?                     @relation(fields: [source_system_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organization_id, code], map: "uq_warehouses_org_code")
   @@index([source_system_id, source_record_id], map: "idx_warehouses_source")
 }
 
 model BackupSnapshot {
-  id              String       @id @default(uuid()) @db.Char(36)
-  organizationId  String       @map("organization_id") @db.Char(36)
-  fileName        String       @map("file_name") @db.VarChar(255)
-  filePath        String       @map("file_path") @db.VarChar(500)
-  format          String       @default("JSON") @db.VarChar(16)
-  triggerType     String       @map("trigger_type") @db.VarChar(32)
+  id              String       @id @default(uuid())
+  organizationId  String       @map("organization_id")
+  fileName        String       @map("file_name")
+  filePath        String       @map("file_path")
+  format          String       @default("JSON")
+  triggerType     String       @map("trigger_type")
   sizeBytes       Int          @map("size_bytes")
-  checksumSha256  String       @map("checksum_sha256") @db.Char(64)
-  tableCounts     String?      @map("table_counts") @db.Text
-  status          String       @default("COMPLETED") @db.VarChar(24)
-  createdByUserId String?      @map("created_by_user_id") @db.Char(36)
-  notes           String?      @db.VarChar(500)
+  checksumSha256  String       @map("checksum_sha256")
+  tableCounts     String?      @map("table_counts")
+  status          String       @default("COMPLETED")
+  createdByUserId String?      @map("created_by_user_id")
+  notes           String?
   createdAt       DateTime     @default(now()) @map("created_at")
-  organization    Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_backup_snapshots_org")
+  organization    Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
 
   @@index([organizationId, createdAt], map: "idx_backup_snapshots_org_created")
   @@map("backup_snapshots")
 }
 
 model BackupScheduleConfig {
-  id             String       @id @default(uuid()) @db.Char(36)
-  organizationId String       @unique(map: "uq_backup_schedule_org") @map("organization_id") @db.Char(36)
+  id             String       @id @default(uuid())
+  organizationId String       @unique(map: "uq_backup_schedule_org") @map("organization_id")
   enabled        Boolean      @default(true)
-  cronTime       String       @default("23:00") @map("cron_time") @db.VarChar(8)
+  cronTime       String       @default("23:00") @map("cron_time")
   retentionCount Int          @default(14) @map("retention_count")
   lastRunAt      DateTime?    @map("last_run_at")
   nextRunAt      DateTime?    @map("next_run_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
-  organization   Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict, map: "fk_backup_schedule_org")
+  organization   Organization @relation(fields: [organizationId], references: [id], onUpdate: Restrict)
 
   @@map("backup_schedule_configs")
 }

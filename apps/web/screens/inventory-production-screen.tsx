@@ -6,6 +6,9 @@ import { HelpTooltip } from "../components/help-tooltip";
 import { fetchApi, postApi } from "../lib/api";
 import { Pagination } from "../components/pagination";
 import { PeriodFilter, PeriodFilterValue, filterByPeriod } from "../components/period-filter";
+import { HorizontalBarChartCard } from "../components/horizontal-bar-chart-card";
+import { SupplierMatrixChart } from "../components/supplier-matrix-chart";
+import { useGeneralSettings } from "../lib/org-settings";
 
 const currency = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -105,15 +108,37 @@ export default function InventoryProductionScreen() {
     loadData();
   }, []);
 
+  const orgSettings = useGeneralSettings();
+
+  useEffect(() => {
+    setForm((prev) => {
+      const rKg = Number(prev.rawMaterialKg) || 0;
+      const oKg = Number(prev.crudeOilKg) || 0;
+      const bKg = Number(prev.byproductKg) || 0;
+      return {
+        ...prev,
+        rawMaterialCost: String(Math.round(rKg * (orgSettings.defaultCopraUnitPrice || 4200))),
+        processingCost: String(Math.round(oKg * (orgSettings.defaultProcessingCostPerKgOil || 1850))),
+        overheadCost: String(Math.round(oKg * (orgSettings.defaultOverheadCostPerKgOil || 500))),
+        byproductRecovery: String(Math.round(bKg * (orgSettings.defaultByproductRecoveryPerKg || 1200)))
+      };
+    });
+  }, [
+    orgSettings.defaultCopraUnitPrice,
+    orgSettings.defaultProcessingCostPerKgOil,
+    orgSettings.defaultOverheadCostPerKgOil,
+    orgSettings.defaultByproductRecoveryPerKg
+  ]);
+
   // Realtime calculated form metrics
   const rawKg = Number(form.rawMaterialKg) || 0;
   const oilKg = Number(form.crudeOilKg) || 0;
   const byKg = Number(form.byproductKg) || 0;
   const currentYieldRate = rawKg > 0 ? Number(((oilKg / rawKg) * 100).toFixed(2)) : 0;
   const currentLossRate = rawKg > 0 ? Number(Math.max(0, 100 - currentYieldRate - ((byKg / rawKg) * 100)).toFixed(2)) : 0;
-  const currentLiters = Number((oilKg / 0.915).toFixed(1));
+  const currentLiters = Number((oilKg / (orgSettings.oilDensityKgPerLiter || 0.915)).toFixed(1));
 
-  // Auto update cost estimates when raw/oil changes
+  // Auto update cost estimates when raw/oil changes (using configured norms, still editable)
   function handleFormChange(patch: Partial<BatchFormState>) {
     setForm((prev) => {
       const next = { ...prev, ...patch };
@@ -121,11 +146,16 @@ export default function InventoryProductionScreen() {
       const oKg = Number(next.crudeOilKg) || 0;
       const bKg = Number(next.byproductKg) || 0;
 
-      // Auto estimate costs
-      next.rawMaterialCost = String(rKg * 4200);
-      next.processingCost = String(oKg * 1850);
-      next.overheadCost = String(oKg * 500);
-      next.byproductRecovery = String(bKg * 1200);
+      if (patch.rawMaterialKg !== undefined) {
+        next.rawMaterialCost = String(Math.round(rKg * (orgSettings.defaultCopraUnitPrice || 4200)));
+      }
+      if (patch.crudeOilKg !== undefined) {
+        next.processingCost = String(Math.round(oKg * (orgSettings.defaultProcessingCostPerKgOil || 1850)));
+        next.overheadCost = String(Math.round(oKg * (orgSettings.defaultOverheadCostPerKgOil || 500)));
+      }
+      if (patch.byproductKg !== undefined) {
+        next.byproductRecovery = String(Math.round(bKg * (orgSettings.defaultByproductRecoveryPerKg || 1200)));
+      }
 
       return next;
     });
@@ -276,6 +306,12 @@ export default function InventoryProductionScreen() {
                   {avgYieldRate}% Yield
                 </span>
               </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ color: "var(--muted)" }}>Tồn kho cơm dừa thô:</span>
+                <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#0f7bbf" }}>
+                  18.50 Tấn
+                </span>
+              </div>
             </div>
           </article>
 
@@ -422,15 +458,6 @@ export default function InventoryProductionScreen() {
           >
             <AppIcon name="Trophy" size={16} />
             Đánh giá & Xếp hạng Thương lái ({supplierYields.length})
-          </button>
-          <button
-            type="button"
-            className={`button ${activeTab === "stock" ? "primary" : ""}`}
-            onClick={() => setActiveTab("stock")}
-            style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}
-          >
-            <AppIcon name="Package" size={16} />
-            Tồn kho Nguyên liệu & Thành phẩm
           </button>
         </div>
 
@@ -588,7 +615,7 @@ export default function InventoryProductionScreen() {
                         {currentYieldRate >= 22 ? (
                           <>
                             <AppIcon name="Sparkles" size={15} style={{ color: "#d97706" }} />
-                            <span>Tỷ lệ dầu cao (Xuất sắc)</span>
+                            <span>Tỷ lệ dầu cao</span>
                           </>
                         ) : currentYieldRate >= 20 ? (
                           <>
@@ -605,24 +632,24 @@ export default function InventoryProductionScreen() {
                     </div>
                   </div>
 
-                  {/* Cost breakdown */}
+                  {/* Cost breakdown (autofilled from norms, editable) */}
                   <div className="form-field">
                     <label>Ước tính CP Nguyên liệu (đ)</label>
                     <input
-                      type="text"
-                      readOnly
-                      value={currency.format(Number(form.rawMaterialCost) || 0)}
-                      style={{ background: "#f8fafc" }}
+                      type="number"
+                      step="100000"
+                      value={form.rawMaterialCost}
+                      onChange={(e) => setForm((prev) => ({ ...prev, rawMaterialCost: e.target.value }))}
                     />
                   </div>
 
                   <div className="form-field">
                     <label>Ước tính CP Điện/Lọc (đ)</label>
                     <input
-                      type="text"
-                      readOnly
-                      value={currency.format(Number(form.processingCost) || 0)}
-                      style={{ background: "#f8fafc" }}
+                      type="number"
+                      step="50000"
+                      value={form.processingCost}
+                      onChange={(e) => setForm((prev) => ({ ...prev, processingCost: e.target.value }))}
                     />
                   </div>
 
@@ -651,7 +678,7 @@ export default function InventoryProductionScreen() {
             </section>
 
             {/* Batches Table */}
-            <section className="panel" style={{ marginTop: "24px", padding: 0, overflow: "hidden" }}>
+            <section className="panel" style={{ marginTop: "24px", padding: 0, overflow: "clip" }}>
               <div className="subsection" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
                 <div>
                   <h3 style={{ fontSize: "16px", fontWeight: 700, margin: 0 }}>
@@ -679,7 +706,7 @@ export default function InventoryProductionScreen() {
                       <th style={{ width: 140, textAlign: "right", whiteSpace: "nowrap" }}>Dầu thu hồi</th>
                       <th style={{ width: 125, textAlign: "center", whiteSpace: "nowrap" }}>Tỷ lệ thu hồi</th>
                       <th style={{ width: 120, textAlign: "right", whiteSpace: "nowrap" }}>Cám dừa (kg)</th>
-                      <th style={{ minWidth: 220, textAlign: "right" }}>Giá thành &amp; Ghi chú</th>
+                      <th style={{ minWidth: 220, textAlign: "right" }}>Giá thành</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -778,36 +805,35 @@ export default function InventoryProductionScreen() {
                               </div>
                             </td>
 
-                            {/* 7. Giá thành & Ghi chú */}
-                            <td style={{ textAlign: "right" }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                                <span style={{ fontSize: 11, color: "#64748b" }}>Giá thành:</span>
+                            {/* 7. Giá thành */}
+                            <td>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                                <span
+                                  title={b.notes || ""}
+                                  style={{
+                                    fontSize: 12,
+                                    color: "#475569",
+                                    textAlign: "left",
+                                    flex: 1,
+                                    minWidth: 0,
+                                    whiteSpace: "nowrap",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis"
+                                  }}
+                                >
+                                  {displayNotes}
+                                </span>
                                 <span
                                   style={{
                                     fontWeight: 700,
                                     fontSize: 13,
                                     fontVariantNumeric: "tabular-nums",
+                                    whiteSpace: "nowrap",
                                     color: isOverCost ? "#dc2626" : "#0f172a"
                                   }}
                                 >
                                   {currency.format(b.unitCostPerKg)}/kg
                                 </span>
-                              </div>
-                              <div
-                                title={b.notes || ""}
-                                style={{
-                                  fontSize: 11.5,
-                                  color: "#64748b",
-                                  marginTop: 3,
-                                  textAlign: "left",
-                                  lineHeight: 1.35,
-                                  display: "-webkit-box",
-                                  WebkitLineClamp: 1,
-                                  WebkitBoxOrient: "vertical",
-                                  overflow: "hidden"
-                                }}
-                              >
-                                {displayNotes}
                               </div>
                             </td>
                           </tr>
@@ -832,16 +858,59 @@ export default function InventoryProductionScreen() {
 
         {/* TAB 2: SUPPLIER RANKING */}
         {activeTab === "ranking" && (
-          <section className="panel" style={{ marginTop: "16px" }}>
+          <div style={{ marginTop: "16px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))", gap: 16 }}>
+              <SupplierMatrixChart items={supplierYields} />
+              <HorizontalBarChartCard
+                title="So sánh % Thu hồi dầu theo Thương lái"
+              tooltip="Biểu đồ thanh ngang so sánh tỷ lệ dầu thô thu hồi giữa các thương lái với đường định mức chuẩn 20% của xưởng."
+              iconName="Trophy"
+              benchmarkValue={20}
+              benchmarkLabel="Định mức chuẩn 20%"
+              maxValue={28}
+              items={supplierYields.map((s) => ({
+                id: s.supplierName,
+                label: s.supplierName,
+                sublabel: `${s.batchCount} mẻ ép • ${(s.totalRawKg / 1000).toFixed(1)} Tấn`,
+                value: Number(s.avgYieldRate || 0),
+                displayValue: `${s.avgYieldRate}%`,
+                color:
+                  s.avgYieldRate >= 22
+                    ? "#15803d"
+                    : s.avgYieldRate >= 20
+                    ? "#9a7248"
+                    : "#dc2626",
+                badgeText:
+                  s.rating === "EXCELLENT"
+                    ? "Tốt"
+                    : s.rating === "GOOD"
+                    ? "Đạt chuẩn"
+                    : s.rating === "AVERAGE"
+                    ? "Tối thiểu"
+                    : "Thấp",
+                badgeBg:
+                  s.rating === "EXCELLENT"
+                    ? "#d1fae5"
+                    : s.rating === "GOOD"
+                    ? "#faf6f1"
+                    : "#fee2e2",
+                badgeColor:
+                  s.rating === "EXCELLENT"
+                    ? "#065f46"
+                    : s.rating === "GOOD"
+                    ? "#7d5a37"
+                    : "#991b1b"
+              }))}
+            />
+            </div>
+
+            <section className="panel">
             <div className="subsection">
               <div>
                 <h3 style={{ fontSize: "16px", fontWeight: 700, margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
                   <AppIcon name="Trophy" size={18} style={{ color: "#c77d14" }} />
                   Bảng Đánh Giá & Xếp Hạng Chất Lượng Thương Lái Cơm Dừa
                 </h3>
-                <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--muted)" }}>
-                  Truy vết tỷ lệ dầu thô ép ra từ cơm dừa của từng thương lái. Giúp xưởng phát hiện thương lái giao hàng bị ngâm nước ẩm hoặc tỷ lệ dầu thấp để điều chỉnh giá thu mua.
-                </p>
               </div>
             </div>
 
@@ -855,13 +924,12 @@ export default function InventoryProductionScreen() {
                   <th style={{ textAlign: "right" }}>Tổng dầu thô ép ra (Tấn)</th>
                   <th style={{ textAlign: "center" }}>% THU HỒI DẦU (% YIELD)</th>
                   <th style={{ textAlign: "center" }}>Xếp loại chất lượng</th>
-                  <th>Khuyến nghị vận hành & Đàm phán giá</th>
                 </tr>
               </thead>
               <tbody>
                 {supplierYields.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={{ textAlign: "center", padding: "32px", color: "var(--muted)" }}>
+                    <td colSpan={7} style={{ textAlign: "center", padding: "32px", color: "var(--muted)" }}>
                       Chưa có dữ liệu mẻ ép để xếp hạng.
                     </td>
                   </tr>
@@ -942,7 +1010,7 @@ export default function InventoryProductionScreen() {
                           {s.rating === "EXCELLENT" ? (
                             <>
                               <AppIcon name="Star" size={13} style={{ color: "#d97706" }} />
-                              Xuất sắc
+                              Tốt
                             </>
                           ) : s.rating === "GOOD" ? (
                             <>
@@ -957,129 +1025,18 @@ export default function InventoryProductionScreen() {
                           ) : (
                             <>
                               <AppIcon name="AlertCircle" size={13} style={{ color: "#dc2626" }} />
-                              Kém / Ẩm nước
+                              Thấp
                             </>
                           )}
                         </span>
-                      </td>
-                      <td style={{ fontSize: "13px", fontWeight: 500 }}>
-                        {s.recommendation}
                       </td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
-          </section>
-        )}
-
-        {/* TAB 3: STOCK */}
-        {activeTab === "stock" && (
-          <section className="panel" style={{ marginTop: "16px" }}>
-            <div className="subsection">
-              <div>
-                <h3 style={{ fontSize: "16px", fontWeight: 700, margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-                  <AppIcon name="Package" size={18} style={{ color: "var(--brand)" }} />
-                  Tồn Kho Thực Tế (Nguyên Liệu & Thành Phẩm)
-                </h3>
-                <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--muted)" }}>
-                  Tính toán thời gian thực: Tồn kho = Tổng nhập kho thu mua - Tổng xuất đưa vào máy ép / xuất bán.
-                </p>
-              </div>
-            </div>
-
-            <div className="responsive-grid-3" style={{ marginTop: "20px" }}>
-              {/* Kho 1 */}
-              <div style={{ background: "#f8fafc", border: "1px solid var(--line)", borderRadius: "10px", padding: "20px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ width: 44, height: 44, borderRadius: 10, background: "#eff6ff", display: "grid", placeItems: "center", color: "#0f7bbf" }}>
-                    <AppIcon name="Layers" size={24} />
-                  </span>
-                  <span style={{ fontSize: "12px", background: "#ecfdf5", color: "#065f46", padding: "3px 8px", borderRadius: "10px", fontWeight: 700 }}>Kho Nguyên Liệu</span>
-                </div>
-                <h4 style={{ margin: "12px 0 4px", fontSize: "16px", fontWeight: 700 }}>Kho Cơm Dừa Thô</h4>
-                <div style={{ fontSize: "24px", fontWeight: 800, color: "#0f7bbf", margin: "8px 0" }}>
-                  18.50 Tấn
-                </div>
-                <p style={{ margin: 0, fontSize: "12px", color: "var(--muted)" }}>
-                  Đủ nguyên liệu cho ~3 ngày ép liên tục. Định mức hao hụt lưu kho: &lt;1.5%.
-                </p>
-              </div>
-
-              {/* Kho 2 */}
-              <div style={{ background: "#f8fafc", border: "1px solid var(--line)", borderRadius: "10px", padding: "20px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ width: 44, height: 44, borderRadius: 10, background: "#ecfdf5", display: "grid", placeItems: "center", color: "#15936b" }}>
-                    <AppIcon name="Droplet" size={24} />
-                  </span>
-                  <span style={{ fontSize: "12px", background: "#eff6ff", color: "#1e40af", padding: "3px 8px", borderRadius: "10px", fontWeight: 700 }}>Kho Dầu Dừa</span>
-                </div>
-                <h4 style={{ margin: "12px 0 4px", fontSize: "16px", fontWeight: 700 }}>Dầu Dừa Thành Phẩm (Thô &amp; Lọc)</h4>
-                <div style={{ fontSize: "24px", fontWeight: 800, color: "#15936b", margin: "8px 0" }}>
-                  {totalOilTons.toFixed(2)} Tấn <span style={{ fontSize: "15px", fontWeight: 500, color: "var(--muted)" }}>(~{totalLiters.toLocaleString("vi-VN")} L)</span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "10px 0", fontSize: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#d97706" }} />
-                      Dầu thô (50%):
-                    </span>
-                    <strong style={{ fontVariantNumeric: "tabular-nums" }}>{crudeOilTons.toFixed(2)} Tấn (~{crudeOilLiters.toLocaleString("vi-VN")} L)</strong>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#059669" }} />
-                      Dầu lọc (50%):
-                    </span>
-                    <strong style={{ fontVariantNumeric: "tabular-nums" }}>{filteredOilTons.toFixed(2)} Tấn (~{filteredOilLiters.toLocaleString("vi-VN")} L)</strong>
-                  </div>
-                </div>
-                <p style={{ margin: 0, fontSize: "12px", color: "var(--muted)" }}>
-                  Gồm 2 phân loại: <strong>Dầu thô</strong> (xuất thẳng công nghiệp) và <strong>Dầu lọc</strong> (khung bản sạch cặn đạt chuẩn đóng phuy).
-                </p>
-              </div>
-
-              {/* Kho 3 */}
-              <div style={{ background: "#f8fafc", border: "1px solid var(--line)", borderRadius: "10px", padding: "20px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ width: 44, height: 44, borderRadius: 10, background: "#fef3c7", display: "grid", placeItems: "center", color: "#c77d14" }}>
-                    <AppIcon name="Boxes" size={24} />
-                  </span>
-                  <span style={{ fontSize: "12px", background: "#ecfdf5", color: "#065f46", padding: "3px 8px", borderRadius: "10px", fontWeight: 700 }}>Kho Cám Dừa (Thành phẩm)</span>
-                </div>
-                <h4 style={{ margin: "12px 0 4px", fontSize: "16px", fontWeight: 700 }}>Cám Dừa Ép (3 Loại)</h4>
-                <div style={{ fontSize: "24px", fontWeight: 800, color: "#c77d14", margin: "8px 0" }}>
-                  {totalByproductTons.toFixed(2)} Tấn <span style={{ fontSize: "15px", fontWeight: 500, color: "var(--muted)" }}>({(totalByproductTons * 1000).toLocaleString("vi-VN")} kg)</span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "10px 0", fontSize: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#854d0e" }} />
-                      Cám nâu (30.3%):
-                    </span>
-                    <strong style={{ fontVariantNumeric: "tabular-nums" }}>{mealBrownTons.toFixed(2)} Tấn ({mealBrownKg.toLocaleString("vi-VN")} kg)</strong>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#0ea5e9" }} />
-                      Cám trắng (27.8%):
-                    </span>
-                    <strong style={{ fontVariantNumeric: "tabular-nums" }}>{mealWhiteTons.toFixed(2)} Tấn ({mealWhiteKg.toLocaleString("vi-VN")} kg)</strong>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#f59e0b" }} />
-                      Cám nguyên (41.9%):
-                    </span>
-                    <strong style={{ fontVariantNumeric: "tabular-nums" }}>{mealWholeTons.toFixed(2)} Tấn ({mealWholeKg.toLocaleString("vi-VN")} kg)</strong>
-                  </div>
-                </div>
-                <p style={{ margin: 0, fontSize: "12px", color: "var(--muted)" }}>
-                  Phân loại thành phẩm: <strong>Cám nâu</strong> (thức ăn chăn nuôi), <strong>Cám trắng</strong> (giá trị cao), <strong>Cám nguyên</strong> (tiêu chuẩn).
-                </p>
-              </div>
-            </div>
-          </section>
+            </section>
+          </div>
         )}
       </div>
     </AppShell>
