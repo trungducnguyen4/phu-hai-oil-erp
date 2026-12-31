@@ -71,10 +71,10 @@ export function FinancialForecastSimulator({
         <div>
           <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a", display: "flex", alignItems: "center", gap: 8 }}>
             <AppIcon name="Sliders" size={17} style={{ color: "#475569" }} />
-            Mô phỏng Độ nhạy &amp; Dự báo Dòng tiền (What-If Analysis)
+            Thử tính kịch bản: Nếu giá dừa hoặc giá dầu thay đổi?
           </div>
           <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: 2 }}>
-            Giả lập biến động giá bán và chi phí nguyên liệu cho 9 tháng tiếp theo (T4–T12)
+            Kéo thanh trượt để xem tiền lời và thời gian gỡ vốn thay đổi thế nào trong 9 tháng tới (T4–T12)
           </div>
         </div>
 
@@ -102,7 +102,7 @@ export function FinancialForecastSimulator({
             }}
           >
             <AppIcon name="ShieldAlert" size={13} style={{ color: isConservative ? "#ffffff" : "#64748b" }} />
-            Thận trọng (-15% DT, +25% CP)
+            Giá xấu (Dầu giảm 15%, Dừa tăng 25%)
           </button>
           <button
             type="button"
@@ -126,7 +126,7 @@ export function FinancialForecastSimulator({
             }}
           >
             <AppIcon name="Scale" size={13} style={{ color: isBase ? "#ffffff" : "#64748b" }} />
-            Cơ sở (Giữ mức 3T)
+            Như hiện tại
           </button>
           <button
             type="button"
@@ -150,7 +150,7 @@ export function FinancialForecastSimulator({
             }}
           >
             <AppIcon name="TrendingUp" size={13} style={{ color: isOptimistic ? "#ffffff" : "#64748b" }} />
-            Lạc quan (+15% DT, -5% CP)
+            Giá tốt (Dầu tăng 15%, Dừa giảm 5%)
           </button>
         </div>
       </div>
@@ -161,7 +161,7 @@ export function FinancialForecastSimulator({
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "12px 14px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
             <span style={{ fontSize: "12px", fontWeight: 600, color: "#334155" }}>
-              Biến động Doanh thu / Giá bán dầu
+              Nếu giá bán dầu tăng / giảm
             </span>
             <span
               style={{
@@ -193,7 +193,7 @@ export function FinancialForecastSimulator({
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "12px 14px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
             <span style={{ fontSize: "12px", fontWeight: 600, color: "#334155" }}>
-              Biến động Chi phí Vận hành (Dừa + Điện)
+              Nếu giá dừa &amp; tiền điện tăng / giảm
             </span>
             <span
               style={{
@@ -222,84 +222,93 @@ export function FinancialForecastSimulator({
         </div>
       </div>
 
-      {/* Live Impact Results Cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 10 }}>
-        <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-          <div style={{ fontSize: "11px", color: "var(--muted)" }}>EBITDA dự báo / tháng</div>
-          <div style={{ fontSize: "16px", fontWeight: 800, color: forecastEbitdaM >= 0 ? "#0F172A" : "#dc2626", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
-            {(forecastEbitdaM / 1000000).toFixed(1)} Tr
+      {/* Live Impact Results Strip (shadcn-style 5-column horizontal bar) */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+          background: "var(--surface)",
+          border: "1px solid var(--line)",
+          borderRadius: "8px",
+          overflow: "hidden"
+        }}
+      >
+        <div style={{ padding: "12px 14px" }}>
+          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Tiền lời dự kiến / tháng</div>
+          <div style={{ fontSize: "16px", fontWeight: 800, color: forecastEbitdaM >= 0 ? "var(--ink)" : "#dc2626", marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
+            {(forecastEbitdaM / 1000000).toFixed(1).replace(".", ",")} Tr
           </div>
-          <div style={{ fontSize: "10px", color: "var(--muted)", marginTop: 2 }}>
-            Biên: <strong>{forecastEbitdaMargin.toFixed(1)}%</strong>
-          </div>
-        </div>
-
-        <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Tổng EBITDA (12T)</div>
-          <div style={{ fontSize: "16px", fontWeight: 800, color: "#0F172A", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
-            {(totalEbitda12M / 1000000000).toFixed(2)} Tỷ
-          </div>
-          <div style={{ fontSize: "10px", color: "var(--muted)", marginTop: 2 }}>
-            3T thật + 9T dự phóng
-          </div>
-        </div>
-
-        <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Dòng tiền T12 (sau CAPEX)</div>
-          <div style={{ fontSize: "16px", fontWeight: 800, color: endingCumCf12MCapex >= 0 ? "#059669" : "#dc2626", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
-            {endingCumCf12MCapex >= 0 ? `+${(endingCumCf12MCapex / 1000000000).toFixed(2)}` : (endingCumCf12MCapex / 1000000000).toFixed(2)} Tỷ
-          </div>
-          <div style={{ fontSize: "10px", color: "var(--muted)", marginTop: 2 }}>
-            Thặng dư tiền mặt
+          <div style={{ fontSize: "11px", color: "var(--muted)", marginTop: 2 }}>
+            Tỷ lệ lời: <strong>{forecastEbitdaMargin.toFixed(1).replace(".", ",")}%</strong>
           </div>
         </div>
 
-        <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Hoàn vốn Vốn Góp (3.5T)</div>
-          <div style={{ fontSize: "16px", fontWeight: 800, color: "#0F172A", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
-            {paybackEquityMonths !== null ? `${paybackEquityMonths.toFixed(2)} Tháng` : "Không thể"}
+        <div style={{ padding: "12px 14px", borderLeft: "1px solid var(--line)" }}>
+          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Tổng tiền lời 1 năm (12T)</div>
+          <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--ink)", marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
+            {(totalEbitda12M / 1000000000).toFixed(2).replace(".", ",")} Tỷ
           </div>
-          <div style={{ fontSize: "10px", color: "var(--muted)", marginTop: 2 }}>
-            {paybackEquityMonths && paybackEquityMonths <= 4 ? "Trong Tháng 4 tới" : `Vào Tháng ${paybackEquityMonths ? Math.ceil(paybackEquityMonths) : "--"}`}
+          <div style={{ fontSize: "11px", color: "var(--muted)", marginTop: 2 }}>
+            3T thực tế + 9T dự tính
           </div>
         </div>
 
-        <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Đánh giá Rủi ro</div>
+        <div style={{ padding: "12px 14px", borderLeft: "1px solid var(--line)" }}>
+          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Tiền dư sau 1 năm (đã trừ vốn đầu tư)</div>
+          <div style={{ fontSize: "16px", fontWeight: 800, color: endingCumCf12MCapex >= 0 ? "#15803d" : "#dc2626", marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
+            {endingCumCf12MCapex >= 0 ? `+${(endingCumCf12MCapex / 1000000000).toFixed(2).replace(".", ",")}` : (endingCumCf12MCapex / 1000000000).toFixed(2).replace(".", ",")} Tỷ
+          </div>
+          <div style={{ fontSize: "11px", color: "var(--muted)", marginTop: 2 }}>
+            Tiền mặt dư ròng
+          </div>
+        </div>
+
+        <div style={{ padding: "12px 14px", borderLeft: "1px solid var(--line)" }}>
+          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Thời gian gỡ đủ vốn (gồm vốn xoay vòng)</div>
+          <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--ink)", marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
+            {paybackEquityMonths !== null ? `${paybackEquityMonths.toFixed(2).replace(".", ",")} Tháng` : "Chưa gỡ được"}
+          </div>
+          <div style={{ fontSize: "11px", color: "var(--muted)", marginTop: 2 }}>
+            {paybackEquityMonths && paybackEquityMonths <= 4 ? "Gỡ đủ trong Tháng 4" : `Dự kiến Tháng ${paybackEquityMonths ? Math.ceil(paybackEquityMonths) : "--"}`}
+          </div>
+        </div>
+
+        <div style={{ padding: "12px 14px", borderLeft: "1px solid var(--line)" }}>
+          <div style={{ fontSize: "11px", color: "var(--muted)" }}>Đánh giá Khả thi</div>
           <div
             style={{
-              fontSize: "12px",
+              fontSize: "12.5px",
               fontWeight: 700,
-              color: isConservative ? "#dc2626" : "#0F172A",
+              color: forecastEbitdaM <= 0 || isConservative ? "#dc2626" : "#15803d",
               marginTop: 4,
               display: "flex",
               alignItems: "center",
               gap: 5
             }}
           >
-            {isConservative ? (
+            {forecastEbitdaM <= 0 || isConservative ? (
               <>
                 <AppIcon name="AlertTriangle" size={13} style={{ color: "#dc2626" }} />
-                <span>Cảnh báo Chi phí</span>
+                <span>Cảnh báo — Giữ giá dừa</span>
               </>
-            ) : isBase ? (
+            ) : paybackEquityMonths !== null && paybackEquityMonths <= 4 ? (
               <>
-                <AppIcon name="CheckCircle2" size={13} style={{ color: "#059669" }} />
-                <span>Khả thi &amp; Ổn định</span>
+                <AppIcon name="CheckCircle2" size={13} style={{ color: "#15803d" }} />
+                <span>An toàn — Gỡ vốn trước T4</span>
               </>
             ) : (
               <>
-                <AppIcon name="TrendingUp" size={13} style={{ color: "#0F172A" }} />
-                <span>Tăng trưởng Mạnh</span>
+                <AppIcon name="TrendingUp" size={13} style={{ color: "#15803d" }} />
+                <span>Khả thi — Gỡ vốn T{paybackEquityMonths ? Math.ceil(paybackEquityMonths) : "--"}</span>
               </>
             )}
           </div>
-          <div style={{ fontSize: "9.5px", color: "var(--muted)", marginTop: 2, lineHeight: 1.25 }}>
-            {isConservative
-              ? "Biên lợi nhuận giảm về 17.8%, cần kiểm soát giá dừa"
+          <div style={{ fontSize: "10.5px", color: "var(--muted)", marginTop: 2, lineHeight: 1.3 }}>
+            {forecastEbitdaM <= 0 || isConservative
+              ? `Tỷ lệ lời còn ${forecastEbitdaMargin.toFixed(1).replace(".", ",")}%`
               : isBase
-              ? "Dòng tiền mạnh, hoàn vốn cổ đông ngay trong T4"
-              : "Thặng dư lớn, sẵn sàng đầu tư dây chuyền 2"}
+              ? "Dòng tiền đều, thu hồi đủ vốn"
+              : "Tiền dư tốt, đủ lực mở rộng"}
           </div>
         </div>
       </div>

@@ -1,8 +1,10 @@
 ﻿import React, { useEffect, useState } from "react";
 import { AppShell } from "../components/app-shell";
 import { AppIcon } from "../components/icons";
+import { MoneyInput } from "../components/money-input";
+import { ActivityTimeline } from "../components/activity-timeline";
 import { HelpTooltip } from "../components/help-tooltip";
-import { fetchApi, postApi } from "../lib/api";
+import { API_BASE_URL, fetchApi, postApi } from "../lib/api";
 import { Pagination } from "../components/pagination";
 import { PeriodFilter, PeriodFilterValue, filterByPeriod } from "../components/period-filter";
 import { CompactDonutCard } from "../components/compact-donut-card";
@@ -94,7 +96,7 @@ export default function SalesInvoiceScreen() {
   const [voucherNo, setVoucherNo] = useState("");
   const [voucherDate, setVoucherDate] = useState(new Date().toISOString().slice(0, 10));
   const [invoiceTemplate, setInvoiceTemplate] = useState("1");
-  const [invoiceSeries, setInvoiceSeries] = useState("C26TNV");
+  const [invoiceSeries, setInvoiceSeries] = useState("C26TPH");
   const [customerName, setCustomerName] = useState("");
   const [taxCode, setTaxCode] = useState("");
   const [counterpartyAddress, setCounterpartyAddress] = useState("");
@@ -168,7 +170,7 @@ export default function SalesInvoiceScreen() {
       setTaxLookupError(null);
       setTaxLookupSuccess(null);
 
-      const res = await fetch(`http://localhost:4000/api/tax-lookup/${rawCode}`);
+      const res = await fetch(`${API_BASE_URL}/tax-lookup/${rawCode}`);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.message || "Không tìm thấy thông tin mã số thuế này.");
@@ -525,6 +527,27 @@ export default function SalesInvoiceScreen() {
 
           {showCreateModal && (
             <form onSubmit={handleCreateSubmit}>
+              {docType === "VAT_INVOICE" && (
+                <div
+                  style={{
+                    marginBottom: 14,
+                    padding: "8px 12px",
+                    borderRadius: 8,
+                    background: "#fffbeb",
+                    border: "1px solid #fde68a",
+                    color: "#92400e",
+                    fontSize: 12.5,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8
+                  }}
+                >
+                  <AppIcon name="AlertCircle" size={15} style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>Cần kết nối cổng HĐĐT (TVAN):</strong> Chứng từ tại đây dùng để quản trị doanh thu &amp; công nợ nội bộ. Để phát hành Hóa đơn GTGT hợp pháp gửi khách hàng, cần đăng ký &amp; kết nối nhà cung cấp HĐĐT (MISA / Viettel / VNPT) cùng chữ ký số.
+                  </span>
+                </div>
+              )}
               <div className="form-grid">
                 {/* Hàng 1: Số HĐ (3) | Ngày lập (3) | Ký hiệu HĐ / ĐVT (2) | Khách hàng thu mua (4) */}
                 <div className="form-field span-3">
@@ -626,7 +649,7 @@ export default function SalesInvoiceScreen() {
                       value={invoiceSeries}
                       disabled={docType !== "VAT_INVOICE"}
                       onChange={(e) => setInvoiceSeries(e.target.value.toUpperCase())}
-                      placeholder="C26TNV"
+                      placeholder="C26TPH"
                       style={docType !== "VAT_INVOICE" ? { background: "#f8fafc", color: "#94a3b8" } : undefined}
                     />
                   </div>
@@ -707,8 +730,8 @@ export default function SalesInvoiceScreen() {
                   <label>Sản phẩm xuất bán *</label>
                   <select value={productType} onChange={(e) => handleProductChange(e.target.value as any)}>
                     <optgroup label="Nhóm Dầu Dừa">
-                      <option value="CRUDE_OIL">Dầu thô xuất xưởng</option>
-                      <option value="FILTERED_OIL">Dầu lọc sạch (khung bản / ly tâm)</option>
+                      <option value="CRUDE_OIL">Dầu thô</option>
+                      <option value="FILTERED_OIL">Dầu lọc</option>
                     </optgroup>
                     <optgroup label="Nhóm Cám Dừa">
                       <option value="MEAL_BROWN">Cám nâu</option>
@@ -733,13 +756,11 @@ export default function SalesInvoiceScreen() {
 
                 <div className="form-field span-3">
                   <label>Đơn giá bán (đ/{unit}) *</label>
-                  <input
-                    type="number"
+                  <MoneyInput
                     required
-                    min="100"
                     value={unitPrice}
-                    onChange={(e) => setUnitPrice(Number(e.target.value))}
-                    className="tabular-nums"
+                    onValueChange={(val) => setUnitPrice(val)}
+                    placeholder="30.000"
                   />
                 </div>
 
@@ -839,29 +860,26 @@ export default function SalesInvoiceScreen() {
         </section>
 
         {/* Invoices List Panel (Chuẩn purchasing-screen) */}
-        <section className="panel" style={{ marginTop: "24px", padding: 0, overflow: "hidden" }}>
+        <section className="panel" style={{ marginTop: "24px", padding: 0, overflow: "clip" }}>
           <div className="subsection" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", padding: "16px 20px", marginBottom: 0 }}>
             <div>
               <h3 style={{ fontSize: "16px", fontWeight: 700, margin: 0 }}>
                 Danh sách Hóa đơn &amp; Bảng kê bán hàng ({filtered.length})
               </h3>
-              <span className="module-meta">
-                Dữ liệu thời gian thực từ Supabase • Trang {currentPage} / {Math.max(1, Math.ceil(filtered.length / pageSize))}
-              </span>
             </div>
 
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", width: "100%" }}>
               <input
                 type="text"
                 placeholder="Tìm theo số HĐ, tên khách hàng, MST..."
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--line)", width: 220, fontSize: 13 }}
+                style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--line)", flex: "1.4 1 220px", minWidth: 180, height: 38, fontSize: 13 }}
               />
               <select
                 value={filterPayment}
                 onChange={(e) => { setFilterPayment(e.target.value); setCurrentPage(1); }}
-                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 13, width: "auto" }}
+                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 13, flex: "1 1 155px", minWidth: 145, height: 38 }}
               >
                 <option value="ALL">Tất cả thanh toán</option>
                 <option value="PAID">Đã thu đủ (PAID)</option>
@@ -872,7 +890,7 @@ export default function SalesInvoiceScreen() {
               <select
                 value={filterProduct}
                 onChange={(e) => { setFilterProduct(e.target.value); setCurrentPage(1); }}
-                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 13, width: "auto" }}
+                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 13, flex: "1 1 155px", minWidth: 145, height: 38 }}
               >
                 <option value="ALL">Tất cả sản phẩm</option>
                 <option value="ALL_OIL">Nhóm Dầu Dừa (Thô &amp; Lọc)</option>
@@ -886,7 +904,7 @@ export default function SalesInvoiceScreen() {
               <select
                 value={filterDueStatus}
                 onChange={(e) => { setFilterDueStatus(e.target.value); setCurrentPage(1); }}
-                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 13, width: "auto" }}
+                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 13, flex: "1 1 145px", minWidth: 135, height: 38 }}
               >
                 <option value="ALL">Tất cả hạn TT</option>
                 <option value="OVERDUE">Đã quá hạn</option>
@@ -894,7 +912,7 @@ export default function SalesInvoiceScreen() {
                 <option value="ON_TIME">Còn hạn (&gt; 7 ngày)</option>
                 <option value="PAID">Đã tất toán</option>
               </select>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "#ffffff", border: "1px solid var(--line)", borderRadius: 6, padding: "2px 6px" }}>
+              <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "space-between", gap: 6, background: "#ffffff", border: "1px solid var(--line)", borderRadius: 6, padding: "2px 10px", flex: "1.6 1 280px", minWidth: 260, height: 38, boxSizing: "border-box" }}>
                 <select
                   value={dateFilterField}
                   onChange={(e) => { setDateFilterField(e.target.value as "voucherDate" | "dueDate"); setCurrentPage(1); }}
@@ -908,7 +926,7 @@ export default function SalesInvoiceScreen() {
                   value={filterDateFrom}
                   onChange={(e) => { setFilterDateFrom(e.target.value); setCurrentPage(1); }}
                   title="Từ ngày"
-                  style={{ border: "none", fontSize: 12, color: "#0f172a", outline: "none", padding: "3px 2px", width: "auto" }}
+                  style={{ border: "none", fontSize: 12, color: "#0f172a", outline: "none", padding: "3px 2px", flex: 1, minWidth: 105 }}
                 />
                 <span style={{ color: "#94a3b8", fontSize: 12 }}>–</span>
                 <input
@@ -916,7 +934,7 @@ export default function SalesInvoiceScreen() {
                   value={filterDateTo}
                   onChange={(e) => { setFilterDateTo(e.target.value); setCurrentPage(1); }}
                   title="Đến ngày"
-                  style={{ border: "none", fontSize: 12, color: "#0f172a", outline: "none", padding: "3px 2px", width: "auto" }}
+                  style={{ border: "none", fontSize: 12, color: "#0f172a", outline: "none", padding: "3px 2px", flex: 1, minWidth: 105 }}
                 />
                 {(filterDateFrom || filterDateTo) && (
                   <button
@@ -1179,7 +1197,7 @@ export default function SalesInvoiceScreen() {
                                 voucherNo: inv.voucherNo,
                                 voucherDate: inv.voucherDate,
                                 invoiceTemplate: inv.invoiceTemplate || (inv.docType === "VAT_INVOICE" ? "1" : "2"),
-                                invoiceSeries: inv.invoiceSeries || "C26TNV",
+                                invoiceSeries: inv.invoiceSeries || "C26TPH",
                                 taxAuthorityCode: inv.taxAuthorityCode,
                                 paymentMethodLabel: inv.paymentMethodLabel || "CK",
                                 counterpartyName: inv.customerName,
@@ -1390,14 +1408,12 @@ export default function SalesInvoiceScreen() {
                         </button>
                       </div>
                     </div>
-                    <input
-                      type="number"
+                    <MoneyInput
                       required
-                      min={1000}
-                      max={currentRemaining}
+                      allowEmpty
                       value={paymentAmount || ""}
-                      onChange={(e) => setPaymentAmount(Number(e.target.value))}
-                      style={{ width: "100%", padding: "9px 12px", borderRadius: 6, border: "2px solid #0f7bbf", fontSize: 15, fontWeight: 700, color: "#0f7bbf" }}
+                      onValueChange={(val) => setPaymentAmount(val)}
+                      style={{ width: "100%", padding: "9px 12px", borderRadius: 6, border: "2px solid var(--brand)", fontSize: 15, fontWeight: 700, color: "var(--brand-strong)" }}
                     />
                     <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
                       Thương lái có thể trả từng đợt (ví dụ đặt cọc trước, trả dần gối đầu).
@@ -1559,6 +1575,10 @@ export default function SalesInvoiceScreen() {
               ) : (
                 <p style={{ textAlign: "center", color: "var(--muted)", margin: "20px 0" }}>Chưa có đợt thanh toán nào.</p>
               )}
+
+              <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line, #eae4da)" }}>
+                <ActivityTimeline entityType="voucher" entityId={viewHistoryInvoice.id} limit={10} compact />
+              </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
                 {(viewHistoryInvoice.remainingAmount || 0) > 0 && (

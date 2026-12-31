@@ -3,6 +3,10 @@ node_modules
 dist
 .env
 .env.local
+.env.supabase.bak
+apps/web/out/
+prisma/phuhai-oil.db*
+.wrangler/
 coverage
 *.log
 *.tsbuildinfo

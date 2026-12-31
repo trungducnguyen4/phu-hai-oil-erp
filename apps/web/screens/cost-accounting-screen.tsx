@@ -3,6 +3,7 @@ import { AppShell } from "../components/app-shell";
 import { AppIcon } from "../components/icons";
 import { HelpTooltip } from "../components/help-tooltip";
 import { PeriodFilter, PeriodFilterValue } from "../components/period-filter";
+import { Pagination } from "../components/pagination";
 import { fetchApi } from "../lib/api";
 import { FinancialReportModalData, FinancialReportPrintModal } from "../components/financial-report-print-modal";
 
@@ -106,6 +107,11 @@ export default function CostAccountingScreen() {
   const [kpis, setKpis] = useState<CostKpis | null>(null);
   const [costElements, setCostElements] = useState<CostElement[]>([]);
   const [batches, setBatches] = useState<ProductionBatchSummary[]>([]);
+  const [batchSearch, setBatchSearch] = useState("");
+  const [batchSupplierFilter, setBatchSupplierFilter] = useState("ALL");
+  const [batchYieldFilter, setBatchYieldFilter] = useState<"ALL" | "GOOD" | "AVG" | "LOW">("ALL");
+  const [batchPage, setBatchPage] = useState(1);
+  const [batchPageSize, setBatchPageSize] = useState(10);
   const [pnl, setPnl] = useState<PnlSummary | null>(null);
   const [vatSummary, setVatSummary] = useState<VatSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -413,18 +419,39 @@ export default function CostAccountingScreen() {
               {(activeTab === "pnl" || activeTab === "vat") && (
                 <button type="button" className="button primary" onClick={openFinancialReportModal} style={{ fontSize: 12.5 }}>
                   <AppIcon name="Printer" size={14} />
-                  Xem Mẫu B 02 – DN (TT200)
+                  Xem Mẫu B 02 – DNN (TT133)
                 </button>
               )}
             </div>
           </div>
+          {(activeTab === "pnl" || activeTab === "vat") && (
+            <div
+              style={{
+                marginTop: 10,
+                padding: "8px 12px",
+                borderRadius: 8,
+                background: "#fffbeb",
+                border: "1px solid #fde68a",
+                color: "#92400e",
+                fontSize: 12.5,
+                display: "flex",
+                alignItems: "center",
+                gap: 8
+              }}
+            >
+              <AppIcon name="AlertCircle" size={15} style={{ flexShrink: 0 }} />
+              <span>
+                <strong>Cần nộp qua Cổng Thuế:</strong> Số liệu BCTC (Mẫu B 02 – DNN) &amp; Bảng kê Thuế GTGT tại đây dùng để đối chiếu nội bộ. Khi nộp chính thức cần kết xuất lên <strong>HTKK</strong> và ký số nộp tại <strong>thuedientu.gdt.gov.vn</strong>.
+              </span>
+            </div>
+          )}
         </section>
 
         {/* TAB 1: Bảng tính Giá thành Chi tiết */}
         {activeTab === "detail" && (
           <div style={{ display: "grid", gap: 16 }}>
             {/* Table of cost elements */}
-            <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
+            <section className="panel" style={{ padding: 0, overflow: "clip" }}>
               <div className="table-scroll">
                 <table className="data-table compact tabular-nums" style={{ width: "100%" }}>
                   <thead>
@@ -537,16 +564,157 @@ export default function CostAccountingScreen() {
         )}
 
         {/* TAB 2: Phân bổ theo Mẻ Ép & Chi phí Kỳ */}
-        {activeTab === "batches" && (
-          <div style={{ display: "grid", gap: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <strong style={{ fontSize: 14, color: "var(--ink)" }}>
-                DANH SÁCH MẺ ÉP & GIÁ THÀNH ĐƠN VỊ TỪNG MẺ
-              </strong>
+        {activeTab === "batches" && (() => {
+          const supplierOptions = Array.from(new Set(batches.map((b) => b.supplierName).filter(Boolean))).sort();
+          const filteredBatches = batches.filter((b) => {
+            if (batchSupplierFilter !== "ALL" && b.supplierName !== batchSupplierFilter) return false;
+            const rate = Number(b.oilYieldRate || 0);
+            if (batchYieldFilter === "GOOD" && rate < 21) return false;
+            if (batchYieldFilter === "AVG" && (rate < 20 || rate >= 21)) return false;
+            if (batchYieldFilter === "LOW" && rate >= 20) return false;
+            if (batchSearch.trim()) {
+              const q = batchSearch.trim().toLowerCase();
+              const hay = `${b.batchCode || ""} ${b.batchDate || ""} ${b.supplierName || ""}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+          const hasFilter = batchSearch.trim() !== "" || batchSupplierFilter !== "ALL" || batchYieldFilter !== "ALL";
+          const totalBatchPages = Math.max(1, Math.ceil(filteredBatches.length / batchPageSize));
+          const safeBatchPage = Math.min(batchPage, totalBatchPages);
+          const pagedBatches = filteredBatches.slice(
+            (safeBatchPage - 1) * batchPageSize,
+            safeBatchPage * batchPageSize
+          );
+
+          return (
+          <div style={{ display: "grid", gap: 12 }}>
+            {/* Header Row */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                <strong style={{ fontSize: 14, color: "var(--ink)" }}>
+                  DANH SÁCH MẺ ÉP &amp; GIÁ THÀNH ĐƠN VỊ TỪNG MẺ
+                </strong>
+                <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                  ({filteredBatches.length} / {batches.length} mẻ)
+                </span>
+              </div>
+
               <button type="button" className="button" onClick={exportBatchesCsv}>
                 <AppIcon name="FileText" />
                 Xuất DS Mẻ (CSV)
               </button>
+            </div>
+
+            {/* Dedicated Filter Strip */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 10,
+                padding: "10px 12px",
+                background: "var(--surface-2)",
+                border: "1px solid var(--line)",
+                borderRadius: 10
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", flex: 1 }}>
+                <div style={{ position: "relative", minWidth: 230, flex: "1 1 220px", maxWidth: 320 }}>
+                  <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", display: "inline-flex" }}>
+                    <AppIcon name="Search" size={14} />
+                  </span>
+                  <input
+                    type="text"
+                    value={batchSearch}
+                    onChange={(e) => {
+                      setBatchSearch(e.target.value);
+                      setBatchPage(1);
+                    }}
+                    placeholder="Tìm mã mẻ, ngày ép, thương lái..."
+                    style={{
+                      width: "100%",
+                      padding: "7px 10px 7px 32px",
+                      fontSize: 12.5,
+                      borderRadius: 8,
+                      border: "1px solid var(--line)",
+                      background: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
+                  />
+                </div>
+
+                {/* Segmented Quick Filter Pills */}
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: 3,
+                    borderRadius: 8,
+                    border: "1px solid var(--line)",
+                    background: "#ffffff"
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => { setBatchYieldFilter("ALL"); setBatchPage(1); }}
+                    style={{
+                      padding: "5px 10px",
+                      borderRadius: 6,
+                      border: "none",
+                      fontSize: 12,
+                      fontWeight: batchYieldFilter === "ALL" ? 700 : 500,
+                      background: batchYieldFilter === "ALL" ? "var(--brand)" : "transparent",
+                      color: batchYieldFilter === "ALL" ? "#ffffff" : "var(--ink)",
+                      cursor: "pointer"
+                    }}
+                  >
+                    Tất cả
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setBatchYieldFilter("GOOD"); setBatchPage(1); }}
+                    style={{
+                      padding: "5px 10px",
+                      borderRadius: 6,
+                      border: "none",
+                      fontSize: 12,
+                      fontWeight: batchYieldFilter === "GOOD" ? 700 : 500,
+                      background: batchYieldFilter === "GOOD" ? "var(--brand)" : "transparent",
+                      color: batchYieldFilter === "GOOD" ? "#ffffff" : "var(--ink)",
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5
+                    }}
+                  >
+                    <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e" }} />
+                    ≥ 21% Tốt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setBatchYieldFilter("LOW"); setBatchPage(1); }}
+                    style={{
+                      padding: "5px 10px",
+                      borderRadius: 6,
+                      border: "none",
+                      fontSize: 12,
+                      fontWeight: batchYieldFilter === "LOW" ? 700 : 500,
+                      background: batchYieldFilter === "LOW" ? "var(--brand)" : "transparent",
+                      color: batchYieldFilter === "LOW" ? "#ffffff" : "var(--ink)",
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5
+                    }}
+                  >
+                    <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f59e0b" }} />
+                    &lt; 20% Thấp
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div className="table-card">
@@ -568,31 +736,48 @@ export default function CostAccountingScreen() {
                     </tr>
                   </thead>
                   <tbody>
-                    {batches.map((b) => (
+                    {pagedBatches.length === 0 ? (
+                      <tr>
+                        <td colSpan={11} style={{ textAlign: "center", padding: 24, color: "var(--muted)" }}>
+                          Không tìm thấy mẻ ép nào khớp bộ lọc.
+                        </td>
+                      </tr>
+                    ) : pagedBatches.map((b) => (
                       <tr key={b.id}>
                         <td className="font-mono" style={{ fontWeight: 700, color: "#0f7bbf" }}>{b.batchCode}</td>
-                        <td>{b.batchDate}</td>
-                        <td style={{ fontWeight: 600 }}>{b.supplierName}</td>
-                        <td className="text-right">{b.rawMaterialKg.toLocaleString("vi-VN")}</td>
-                        <td className="text-right" style={{ fontWeight: 700, color: "#15936b" }}>{b.crudeOilKg.toLocaleString("vi-VN")}</td>
-                        <td className="text-right">{Math.round(b.crudeOilLiters).toLocaleString("vi-VN")}</td>
-                        <td className="text-right" style={{ fontWeight: 700, color: b.oilYieldRate >= 21 ? "#15936b" : "#c77d14" }}>
-                          {b.oilYieldRate}%
+                        <td>{b.batchDate || "—"}</td>
+                        <td style={{ fontWeight: 600 }}>{b.supplierName || "—"}</td>
+                        <td className="text-right">{Number(b.rawMaterialKg || 0).toLocaleString("vi-VN")}</td>
+                        <td className="text-right" style={{ fontWeight: 700, color: "#15936b" }}>{Number(b.crudeOilKg || 0).toLocaleString("vi-VN")}</td>
+                        <td className="text-right">{Math.round(Number(b.crudeOilLiters ?? (Number(b.crudeOilKg || 0) / 0.915))).toLocaleString("vi-VN")}</td>
+                        <td className="text-right" style={{ fontWeight: 700, color: Number(b.oilYieldRate || 0) >= 21 ? "#15936b" : "#c77d14" }}>
+                          {Number(b.oilYieldRate || 0)}%
                         </td>
-                        <td className="text-right">{b.rawMaterialCost.toLocaleString("vi-VN")} đ</td>
-                        <td className="text-right">{b.processingCost.toLocaleString("vi-VN")} đ</td>
-                        <td className="text-right" style={{ fontWeight: 700 }}>{b.totalCost.toLocaleString("vi-VN")} đ</td>
-                        <td className="text-right" style={{ fontWeight: 800, color: b.unitCostPerKg <= 21500 ? "#15936b" : "#d94b35" }}>
-                          {b.unitCostPerKg.toLocaleString("vi-VN")} đ
+                        <td className="text-right">{Number(b.rawMaterialCost || 0).toLocaleString("vi-VN")} đ</td>
+                        <td className="text-right">{Number(b.processingCost || 0).toLocaleString("vi-VN")} đ</td>
+                        <td className="text-right" style={{ fontWeight: 700 }}>{Number(b.totalCost || 0).toLocaleString("vi-VN")} đ</td>
+                        <td className="text-right" style={{ fontWeight: 800, color: Number(b.unitCostPerKg || 0) <= 21500 ? "#15936b" : "#d94b35" }}>
+                          {Number(b.unitCostPerKg || 0).toLocaleString("vi-VN")} đ
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                currentPage={safeBatchPage}
+                totalItems={filteredBatches.length}
+                pageSize={batchPageSize}
+                onPageChange={setBatchPage}
+                onPageSizeChange={(size) => {
+                  setBatchPageSize(size);
+                  setBatchPage(1);
+                }}
+              />
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 3: Đóng gói Báo cáo & Xuất file (Export Package) */}
         {/* TAB: P&L (Báo cáo Kết quả Kinh doanh) */}

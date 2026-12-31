@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { AppIcon } from "./icons";
+import { useGeneralSettings } from "../lib/org-settings";
 
 export interface FinancialReportModalData {
   period: string;
@@ -130,8 +131,15 @@ export function FinancialReportPrintModal({
 }) {
   const [sheetTab, setSheetTab] = useState<"B02_DN" | "APPENDIX">("B02_DN");
   const printContentRef = useRef<HTMLDivElement>(null);
+  const settings = useGeneralSettings();
 
   if (!data) return null;
+
+  const orgName = settings.companyName || data.workshop.name;
+  const orgAddress = settings.address || data.workshop.address;
+  const orgTaxCode = settings.taxCode || data.workshop.taxCode;
+  const directorLabel = settings.directorName || data.workshop.manager;
+  const citRate = settings.citRatePct ?? 20;
 
   const dt = new Date(data.exportTimestamp || new Date());
   const day = String(dt.getDate()).padStart(2, "0");
@@ -166,8 +174,8 @@ export function FinancialReportPrintModal({
   const c32 = 0;
   const c40 = c31 - c32;
   const c50 = c30 + c40;
-  // Thuế TNDN hiện hành tạm tính 20% nếu có lãi
-  const c51 = c50 > 0 ? Math.round(c50 * 0.2) : 0;
+  // Thuế TNDN hiện hành tạm tính theo cấu hình (mặc định 20%) nếu có lãi
+  const c51 = c50 > 0 ? Math.round(c50 * (citRate / 100)) : 0;
   const c52 = 0;
   const c60 = c50 - c51 - c52;
 
@@ -194,7 +202,7 @@ export function FinancialReportPrintModal({
     { label: "12. Chi phí khác", code: "32", val: c32 },
     { label: "13. Lợi nhuận khác (40 = 31 - 32)", code: "40", val: c40 },
     { label: "14. Tổng lợi nhuận kế toán trước thuế (50 = 30 + 40)", code: "50", val: c50 },
-    { label: "15. Chi phí thuế TNDN hiện hành", code: "51", note: "20%", val: c51 },
+    { label: "15. Chi phí thuế TNDN hiện hành", code: "51", note: `${citRate}%`, val: c51 },
     { label: "16. Chi phí thuế TNDN hoãn lại", code: "52", val: c52 },
     { label: "17. Lợi nhuận sau thuế thu nhập doanh nghiệp (60 = 50 - 51 - 52)", code: "60", val: c60 },
     { label: "18. Lãi cơ bản trên cổ phiếu (*)", code: "70", val: null },
@@ -323,9 +331,9 @@ export function FinancialReportPrintModal({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <AppIcon name="FileText" size={16} style={{ color: "#0f766e" }} />
+            <AppIcon name="FileText" size={16} style={{ color: "var(--brand)" }} />
             <strong style={{ fontSize: 14, color: "#0f172a" }}>
-              Xem trước Báo cáo Tài chính (Chuẩn Thông tư 200/2014/TT-BTC)
+              Xem trước Báo cáo Tài chính (Chuẩn Thông tư 133/2016/TT-BTC — Doanh nghiệp nhỏ &amp; vừa)
             </strong>
             <div style={{ display: "inline-flex", background: "#e2e8f0", padding: 3, borderRadius: 6, marginLeft: 6 }}>
               <button
@@ -337,12 +345,12 @@ export function FinancialReportPrintModal({
                   padding: "4px 10px",
                   fontSize: 12,
                   fontWeight: sheetTab === "B02_DN" ? 700 : 500,
-                  background: sheetTab === "B02_DN" ? "#0f766e" : "transparent",
+                  background: sheetTab === "B02_DN" ? "var(--brand)" : "transparent",
                   color: sheetTab === "B02_DN" ? "#ffffff" : "#334155",
                   cursor: "pointer"
                 }}
               >
-                Mẫu B 02 – DN (KQKD)
+                Mẫu B 02 – DNN (KQKD)
               </button>
               <button
                 type="button"
@@ -353,7 +361,7 @@ export function FinancialReportPrintModal({
                   padding: "4px 10px",
                   fontSize: 12,
                   fontWeight: sheetTab === "APPENDIX" ? 700 : 500,
-                  background: sheetTab === "APPENDIX" ? "#0f766e" : "transparent",
+                  background: sheetTab === "APPENDIX" ? "var(--brand)" : "transparent",
                   color: sheetTab === "APPENDIX" ? "#ffffff" : "#334155",
                   cursor: "pointer"
                 }}
@@ -401,19 +409,19 @@ export function FinancialReportPrintModal({
               >
                 <div style={{ width: "54%", fontSize: "11pt", color: "#000000" }}>
                   <div>
-                    <strong>Đơn vị báo cáo:</strong> {data.workshop.name}
+                    <strong>Đơn vị báo cáo:</strong> {orgName}
                   </div>
                   <div style={{ marginTop: 2 }}>
-                    <strong>Địa chỉ:</strong> {data.workshop.address}
+                    <strong>Địa chỉ:</strong> {orgAddress}
                   </div>
                   <div style={{ marginTop: 2 }}>
-                    <strong>Mã số thuế:</strong> {data.workshop.taxCode}
+                    <strong>Mã số thuế:</strong> {orgTaxCode}
                   </div>
                 </div>
                 <div style={{ width: "44%", textAlign: "center", fontSize: "10.5pt", color: "#000000", lineHeight: 1.35 }}>
-                  <div style={{ fontWeight: 700, fontSize: "11pt" }}>Mẫu số B 02 – DN</div>
-                  <div>(Ban hành theo Thông tư số 200/2014/TT-BTC</div>
-                  <div>Ngày 22/12/2014 của Bộ Tài chính)</div>
+                  <div style={{ fontWeight: 700, fontSize: "11pt" }}>Mẫu số B 02 – DNN</div>
+                  <div>(Ban hành kèm theo Thông tư số 133/2016/TT-BTC</div>
+                  <div>ngày 26/8/2016 của Bộ Tài chính)</div>
                 </div>
               </div>
 
@@ -590,20 +598,22 @@ export function FinancialReportPrintModal({
                   <div style={{ fontWeight: 700 }}>Người lập biểu</div>
                   <div style={{ fontStyle: "italic", fontSize: "10.5pt" }}>(Ký, họ tên)</div>
                   <div style={{ textAlign: "left", fontSize: "10pt", marginTop: 12, paddingLeft: 12 }}>
-                    <div>- Số chứng chỉ hành nghề: ..................</div>
-                    <div>- Đơn vị cung cấp dịch vụ kế toán: ......</div>
+                    <div>- Số chứng chỉ hành nghề: {settings.accountingCertNo || ".................."}</div>
+                    <div>- Đơn vị cung cấp dịch vụ kế toán: {settings.accountingFirmName || "......"}</div>
                   </div>
+                  {settings.preparerName && <div style={{ fontWeight: 700, marginTop: 16 }}>{settings.preparerName}</div>}
                 </div>
                 <div>
                   <div style={{ fontWeight: 700 }}>Kế toán trưởng</div>
                   <div style={{ fontStyle: "italic", fontSize: "10.5pt" }}>(Ký, họ tên)</div>
                   <div style={{ height: 58 }} />
+                  {settings.chiefAccountantName && <div style={{ fontWeight: 700 }}>{settings.chiefAccountantName}</div>}
                 </div>
                 <div>
                   <div style={{ fontWeight: 700 }}>Giám đốc</div>
                   <div style={{ fontStyle: "italic", fontSize: "10.5pt" }}>(Ký, họ tên, đóng dấu)</div>
                   <div style={{ height: 58 }} />
-                  <div style={{ fontWeight: 700 }}>{data.workshop.manager}</div>
+                  <div style={{ fontWeight: 700 }}>{directorLabel}</div>
                 </div>
               </div>
             </>

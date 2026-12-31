@@ -3,6 +3,9 @@ import { AppShell } from "../components/app-shell";
 import { AppIcon } from "../components/icons";
 import { HelpTooltip } from "../components/help-tooltip";
 import { fetchApi, postApi } from "../lib/api";
+import { DEFAULT_GENERAL_SETTINGS, GeneralSettings, loadGeneralSettings, saveGeneralSettings } from "../lib/org-settings";
+import { MonthlyTndn01ModalData, MonthlyTndn01PrintModal, MonthlyTndn01Row } from "../components/monthly-tndn01-print-modal";
+import { SecurityMfaPanel } from "../components/security-mfa-panel";
 import { getAccessToken } from "../lib/supabase";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
@@ -122,7 +125,28 @@ function sumRecords(counts: Record<string, number> | null) {
 }
 
 export default function SystemAuditBackupScreen() {
-  const [activeTab, setActiveTab] = useState<"audit" | "backup">("audit");
+  const [activeTab, setActiveTab] = useState<"settings" | "norms" | "security" | "automation" | "audit" | "backup">("settings");
+  const [alertsData, setAlertsData] = useState<any>(null);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [selectedCloseMonth, setSelectedCloseMonth] = useState<string>("");
+  const [monthlyClose, setMonthlyClose] = useState<any>(null);
+  const [monthlyCloseLoading, setMonthlyCloseLoading] = useState(false);
+  const [tndnModalData, setTndnModalData] = useState<MonthlyTndn01ModalData | null>(null);
+  const [closingBackupBusy, setClosingBackupBusy] = useState(false);
+  const [settings, setSettings] = useState<GeneralSettings>(DEFAULT_GENERAL_SETTINGS);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [bankList, setBankList] = useState<Array<{ code: string; shortName: string; name: string }>>([
+    { code: "VCB", shortName: "Vietcombank", name: "Ngân hàng TMCP Ngoại Thương Việt Nam" },
+    { code: "BIDV", shortName: "BIDV", name: "Ngân hàng TMCP Đầu tư và Phát triển Việt Nam" },
+    { code: "ICB", shortName: "VietinBank", name: "Ngân hàng TMCP Công thương Việt Nam" },
+    { code: "VBA", shortName: "Agribank", name: "Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam" },
+    { code: "ACB", shortName: "ACB", name: "Ngân hàng TMCP Á Châu" },
+    { code: "MB", shortName: "MBBank", name: "Ngân hàng TMCP Quân đội" },
+    { code: "TCB", shortName: "Techcombank", name: "Ngân hàng TMCP Kỹ thương Việt Nam" },
+    { code: "STB", shortName: "Sacombank", name: "Ngân hàng TMCP Sài Gòn Thương Tín" },
+    { code: "VPB", shortName: "VPBank", name: "Ngân hàng TMCP Việt Nam Thịnh Vượng" },
+    { code: "TPB", shortName: "TPBank", name: "Ngân hàng TMCP Tiên Phong" }
+  ]);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Audit State
@@ -158,6 +182,81 @@ export default function SystemAuditBackupScreen() {
   const [restoreTarget, setRestoreTarget] = useState<{ id?: string; fileName: string; file?: File } | null>(null);
   const [restoreConfirmText, setRestoreConfirmText] = useState("");
   const [restoring, setRestoring] = useState(false);
+  const [resettingGoLive, setResettingGoLive] = useState(false);
+  const [loadingDemo, setLoadingDemo] = useState(false);
+  const [dataProgress, setDataProgress] = useState<{ pct: number; label: string; tone: "brand" | "success" | "error" } | null>(null);
+
+  const friendlyErr = (msg?: string) => {
+    if (!msg) return "Thao tác thất bại, vui lòng thử lại.";
+    if (/invalid or expired token|missing bearer token|401/i.test(msg)) {
+      return "Phiên đăng nhập đã hết hạn — vui lòng bấm Đăng xuất rồi đăng nhập lại.";
+    }
+    return msg;
+  };
+
+  const handleResetGoLive = async () => {
+    if (!window.confirm("Bạn chắc chắn muốn XÓA TOÀN BỘ dữ liệu mẫu (chứng từ, mẻ ép, công nợ, khách hàng, thương lái, TSCĐ) để đi vào vận hành thật?\n\nTài khoản admin1 và cấu hình công ty vẫn được giữ nguyên.")) {
+      return;
+    }
+    setResettingGoLive(true);
+    setDataProgress({ pct: 20, label: "Đang kết nối cơ sở dữ liệu...", tone: "brand" });
+    const timer = setInterval(() => {
+      setDataProgress((p) => {
+        if (!p || p.tone !== "brand" || p.pct >= 85) return p;
+        const next = Math.min(85, p.pct + 15);
+        return { ...p, pct: next, label: next >= 60 ? "Đang dọn dẹp chứng từ & mẻ ép mẫu..." : "Đang xóa dữ liệu mẫu trên máy chủ..." };
+      });
+    }, 350);
+    try {
+      const res = await postApi<{ ok: boolean; message: string }>("/system/reset-for-golive", {});
+      clearInterval(timer);
+      setDataProgress({ pct: 100, label: res?.message || "Đã reset sạch dữ liệu để vận hành thật!", tone: "success" });
+      showNotice("success", res?.message || "Đã reset sạch dữ liệu để vận hành thật!");
+      await loadAuditLogs();
+    } catch (err: any) {
+      clearInterval(timer);
+      const msg = friendlyErr(err?.message);
+      setDataProgress({ pct: 100, label: msg, tone: "error" });
+      showNotice("error", msg);
+    } finally {
+      setResettingGoLive(false);
+    }
+  };
+
+  const handleLoadDemoData = async () => {
+    if (!window.confirm("Bạn muốn nạp lại toàn bộ dữ liệu mẫu (317 bản ghi tháng 10–12)?")) {
+      return;
+    }
+    setLoadingDemo(true);
+    setDataProgress({ pct: 15, label: "Đang kết nối máy chủ Cloudflare D1...", tone: "brand" });
+    const steps: Array<[number, string]> = [
+      [35, "Đang nạp Thương lái & Khách hàng..."],
+      [60, "Đang nạp Chứng từ Thu mua & Hóa đơn tháng 10–12..."],
+      [82, "Đang nạp Mẻ ép dầu & Tài sản cố định..."],
+      [92, "Đang hoàn tất đồng bộ dữ liệu..."]
+    ];
+    let stepIdx = 0;
+    const timer = setInterval(() => {
+      if (stepIdx < steps.length) {
+        const [pct, label] = steps[stepIdx++];
+        setDataProgress({ pct, label, tone: "brand" });
+      }
+    }, 450);
+    try {
+      const res = await postApi<{ ok: boolean; message: string }>("/system/load-demo-data", {});
+      clearInterval(timer);
+      setDataProgress({ pct: 100, label: res?.message || "Đã nạp lại toàn bộ dữ liệu mẫu!", tone: "success" });
+      showNotice("success", res?.message || "Đã nạp lại toàn bộ dữ liệu mẫu!");
+      await loadAuditLogs();
+    } catch (err: any) {
+      clearInterval(timer);
+      const msg = friendlyErr(err?.message);
+      setDataProgress({ pct: 100, label: msg, tone: "error" });
+      showNotice("error", msg);
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
 
   const showNotice = (type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -209,6 +308,121 @@ export default function SystemAuditBackupScreen() {
   useEffect(() => {
     void loadBackupsAndSchedule();
   }, [loadBackupsAndSchedule]);
+
+  useEffect(() => {
+    void loadGeneralSettings(true).then(setSettings);
+    const VN_DOMESTIC_CODES = new Set([
+      "ICB", "VCB", "BIDV", "VBA",
+      "OCB", "MB", "TCB", "ACB", "VPB", "TPB",
+      "STB", "HDB", "VIB", "SHB", "EIB", "MSB",
+      "BAB", "PVCB", "NCB", "ABB"
+    ]);
+    fetch("https://api.vietqr.io/v2/banks")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.data) && json.data.length > 0) {
+          const filtered = json.data
+            .filter((b: any) => VN_DOMESTIC_CODES.has(String(b.code || "").toUpperCase()))
+            .map((b: any) => ({
+              code: String(b.code || ""),
+              shortName: String(b.shortName || b.code || ""),
+              name: String(b.name || b.shortName || "")
+            }));
+          if (filtered.length > 0) {
+            setBankList(filtered);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep built-in VN bank fallback list if offline
+      });
+  }, []);
+
+  const loadAutomationData = useCallback(async (month?: string) => {
+    setAlertsLoading(true);
+    setMonthlyCloseLoading(true);
+    try {
+      const [alertsRes, closeRes] = await Promise.all([
+        fetchApi<any>("/system/automation/alerts"),
+        fetchApi<any>(`/system/automation/monthly-close${month ? `?month=${month}` : ""}`)
+      ]);
+      setAlertsData(alertsRes);
+      setMonthlyClose(closeRes);
+      if (!month && closeRes?.month) {
+        setSelectedCloseMonth(closeRes.month);
+      }
+    } catch (err: any) {
+      showNotice("error", err?.message || "Không thể tải dữ liệu tự động hóa.");
+    } finally {
+      setAlertsLoading(false);
+      setMonthlyCloseLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === "automation") {
+      void loadAutomationData(selectedCloseMonth || undefined);
+    }
+  }, [activeTab, selectedCloseMonth, loadAutomationData]);
+
+  const handleCopyBriefing = async () => {
+    if (!alertsData?.briefingText) return;
+    try {
+      await navigator.clipboard.writeText(alertsData.briefingText);
+      showNotice("success", "Đã sao chép Bản tin vận hành & thuế sáng! Dán thẳng vào nhóm Zalo là gửi được ngay.");
+    } catch {
+      showNotice("error", "Không thể truy cập clipboard trình duyệt.");
+    }
+  };
+
+  const handleExportMonthlyTndnCsv = () => {
+    const rows: MonthlyTndn01Row[] = monthlyClose?.tndn01Summary?.rows || [];
+    if (rows.length === 0) return;
+    const header = ["Ngày mua", "Số phiếu", "Tên người bán", "Địa chỉ", "Số CCCD", "Tên mặt hàng", "Số lượng (kg)", "Đơn giá", "Tổng giá thanh toán", "Biển số xe"];
+    const body = rows.map((r) => [
+      r.voucherDate, r.voucherNo, r.sellerName, r.sellerAddress, r.sellerIdNo,
+      r.itemName, r.quantityKg, r.unitPrice, r.totalAmount, r.vehiclePlate
+    ]);
+    const csv = "\uFEFF" + [header, ...body].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `BangKe_01TNDN_${monthlyClose.month}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCreateMonthlyCloseSnapshot = async () => {
+    if (!monthlyClose?.month) return;
+    setClosingBackupBusy(true);
+    try {
+      const created = await postApi<BackupItem>("/system/backups", {
+        notes: `Chốt sổ tháng ${monthlyClose.month} (01/TNDN: ${monthlyClose.tndn01Summary.rowCount} phiếu • VAT nộp: ${Math.round(monthlyClose.financialSummary.netVatPayable).toLocaleString("vi-VN")} đ)`
+      });
+      showNotice("success", `Đã tạo bản sao lưu chốt sổ tháng ${monthlyClose.month}: ${created.fileName}`);
+      await Promise.all([loadBackupsAndSchedule(), loadAuditLogs()]);
+    } catch (err: any) {
+      showNotice("error", err?.message || "Lỗi tạo snapshot chốt sổ.");
+    } finally {
+      setClosingBackupBusy(false);
+    }
+  };
+
+  const handleSaveGeneralSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      const saved = await saveGeneralSettings(settings);
+      setSettings(saved);
+      showNotice("success", "Đã lưu Cấu hình Chung & Định mức! Toàn bộ mẫu in Hóa đơn, BCTC và Giá thành sẽ tự động cập nhật.");
+      await loadAuditLogs();
+    } catch (err: any) {
+      showNotice("error", err?.message || "Không thể lưu cấu hình chung.");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const handleExportCsv = async () => {
     const params = new URLSearchParams();
@@ -356,6 +570,7 @@ export default function SystemAuditBackupScreen() {
 
   return (
     <AppShell activeModule="system">
+      <div className="workspace">
       <div className="page-header" style={{ marginBottom: 16 }}>
         <div>
           <div className="breadcrumb" style={{ fontSize: 12, color: "#64748b", marginBottom: 4 }}>
@@ -366,7 +581,71 @@ export default function SystemAuditBackupScreen() {
           </h2>
         </div>
 
-        <div style={{ display: "inline-flex", background: "#f1f5f9", padding: 3, borderRadius: 8, border: "1px solid #e2e8f0" }}>
+        <div className="mobile-tabs-scroll" style={{ display: "inline-flex", flexWrap: "wrap", gap: 2, background: "#f1f5f9", padding: 3, borderRadius: 8, border: "1px solid #e2e8f0" }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab("settings")}
+            style={{
+              padding: "7px 14px",
+              fontSize: 13,
+              fontWeight: activeTab === "settings" ? 700 : 500,
+              background: activeTab === "settings" ? "var(--brand)" : "transparent",
+              color: activeTab === "settings" ? "#ffffff" : "#475569",
+              border: "none",
+              borderRadius: 6,
+              cursor: "pointer"
+            }}
+          >
+            Cấu hình Chung
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("norms")}
+            style={{
+              padding: "7px 14px",
+              fontSize: 13,
+              fontWeight: activeTab === "norms" ? 700 : 500,
+              background: activeTab === "norms" ? "var(--brand)" : "transparent",
+              color: activeTab === "norms" ? "#ffffff" : "#475569",
+              border: "none",
+              borderRadius: 6,
+              cursor: "pointer"
+            }}
+          >
+            Định mức &amp; Đơn giá
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("security")}
+            style={{
+              padding: "7px 14px",
+              fontSize: 13,
+              fontWeight: activeTab === "security" ? 700 : 500,
+              background: activeTab === "security" ? "var(--brand)" : "transparent",
+              color: activeTab === "security" ? "#ffffff" : "#475569",
+              border: "none",
+              borderRadius: 6,
+              cursor: "pointer"
+            }}
+          >
+            Bảo mật &amp; Phân quyền
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("automation")}
+            style={{
+              padding: "7px 14px",
+              fontSize: 13,
+              fontWeight: activeTab === "automation" ? 700 : 500,
+              background: activeTab === "automation" ? "var(--brand)" : "transparent",
+              color: activeTab === "automation" ? "#ffffff" : "#475569",
+              border: "none",
+              borderRadius: 6,
+              cursor: "pointer"
+            }}
+          >
+            Tự động hóa &amp; Chốt sổ
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab("audit")}
@@ -419,10 +698,486 @@ export default function SystemAuditBackupScreen() {
         </div>
       )}
 
+      {activeTab === "security" && <SecurityMfaPanel onNotice={showNotice} />}
+
+      {activeTab === "settings" && (
+        <form onSubmit={handleSaveGeneralSettings} className="panel" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <div className="subsection" style={{ marginBottom: 0 }}>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+              <AppIcon name="Cog" size={17} style={{ color: "var(--brand)" }} />
+              Cấu hình Doanh nghiệp, Nhân sự Ký chứng từ &amp; Định mức Vận hành
+              <HelpTooltip text="Thay đổi 1 lần tại đây sẽ tự động đồng bộ sang toàn bộ Hóa đơn GTGT, Bảng kê 01/TNDN, Báo cáo Tài chính Mẫu B 02 – DN và định mức Giá thành." />
+            </h3>
+            {settings.updatedAt && (
+              <span style={{ fontSize: 12, color: "var(--muted)" }}>
+                Cập nhật lần cuối: {formatDateTime(settings.updatedAt)}
+              </span>
+            )}
+          </div>
+
+          {/* Nhóm 1: Thông tin Doanh nghiệp */}
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--brand-strong)", marginBottom: 10 }}>
+              1. Thông tin Doanh nghiệp &amp; Pháp lý (In trên Hóa đơn &amp; BCTC)
+            </div>
+            <div className="form-grid">
+              <div className="form-field span-6">
+                <label>Tên pháp lý doanh nghiệp * <span style={{ color: "var(--brand-strong)", fontSize: 11, fontWeight: 600 }}>(Khóa cứng theo GPKD)</span></label>
+                <input value={settings.companyName} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed", fontWeight: 600 }} />
+              </div>
+              <div className="form-field span-3">
+                <label>Tên viết tắt <span style={{ color: "var(--brand-strong)", fontSize: 11 }}>(Khóa cứng)</span></label>
+                <input value={settings.shortBrandName} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed" }} />
+              </div>
+              <div className="form-field span-3">
+                <label>Mã số thuế * <span style={{ color: "var(--brand-strong)", fontSize: 11 }}>(Khóa cứng)</span></label>
+                <input value={settings.taxCode} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed", fontWeight: 700 }} />
+              </div>
+              <div className="form-field span-6">
+                <label>Địa chỉ trụ sở chính <span style={{ color: "var(--brand-strong)", fontSize: 11 }}>(Khóa cứng)</span></label>
+                <input value={settings.address} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed" }} />
+              </div>
+              <div className="form-field span-6">
+                <label>Địa chỉ xưởng / Chi nhánh Vĩnh Long (Mẫu 01/TNDN) <span style={{ color: "var(--brand-strong)", fontSize: 11 }}>(Khóa cứng)</span></label>
+                <input value={settings.workshopAddress} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed" }} />
+              </div>
+              <div className="form-field span-3">
+                <label>Số điện thoại <span style={{ color: "var(--brand-strong)", fontSize: 11 }}>(Khóa cứng)</span></label>
+                <input value={settings.phone} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed" }} />
+              </div>
+              <div className="form-field span-3">
+                <label>Ký hiệu hóa đơn mặc định</label>
+                <input value={settings.defaultInvoiceSeries} onChange={(e) => setSettings({ ...settings, defaultInvoiceSeries: e.target.value })} />
+              </div>
+              <div className="form-field span-3">
+                <label>Số tài khoản ngân hàng</label>
+                <input
+                  value={settings.bankAccountNo || ""}
+                  onChange={(e) => setSettings({ ...settings, bankAccountNo: e.target.value })}
+                  placeholder="VD: 102874920184"
+                />
+              </div>
+              <div className="form-field span-3">
+                <label>Chi nhánh ngân hàng</label>
+                <input
+                  value={settings.bankBranch || ""}
+                  onChange={(e) => setSettings({ ...settings, bankBranch: e.target.value })}
+                  placeholder="VD: CN Bến Tre"
+                />
+              </div>
+              <div className="form-field span-12">
+                <label>Ngân hàng ({bankList.length} ngân hàng Việt Nam từ VietQR API)</label>
+                <select
+                  value={settings.bankCode || "VCB"}
+                  onChange={(e) => {
+                    const chosen = bankList.find((b) => b.code === e.target.value);
+                    setSettings({
+                      ...settings,
+                      bankCode: e.target.value,
+                      bankName: chosen ? `${chosen.name} (${chosen.shortName})` : settings.bankName
+                    });
+                  }}
+                >
+                  {bankList.map((b) => (
+                    <option key={b.code} value={b.code}>
+                      {b.shortName} — {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Nhóm 2: Cơ cấu Nhân sự ký chứng từ */}
+          <div style={{ borderTop: "1px solid var(--line)", paddingTop: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--brand-strong)", marginBottom: 10 }}>
+              2. Cơ cấu Nhân sự Ký Chứng từ &amp; Báo cáo Tài chính
+            </div>
+            <div className="form-grid">
+              <div className="form-field span-3">
+                <label>Giám đốc / Đại diện pháp luật <span style={{ color: "var(--brand-strong)", fontSize: 11 }}>(Khóa cứng)</span></label>
+                <input value={settings.directorName} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed", fontWeight: 600 }} />
+              </div>
+              <div className="form-field span-3">
+                <label>Chức danh đại diện <span style={{ color: "var(--brand-strong)", fontSize: 11 }}>(Khóa cứng)</span></label>
+                <input value={settings.directorTitle} readOnly disabled style={{ background: "#f5f1ea", color: "#3f3f46", cursor: "not-allowed" }} />
+              </div>
+              <div className="form-field span-3">
+                <label>Kế toán trưởng</label>
+                <input value={settings.chiefAccountantName} onChange={(e) => setSettings({ ...settings, chiefAccountantName: e.target.value })} placeholder="Để trống nếu ký tay" />
+              </div>
+              <div className="form-field span-3">
+                <label>Người lập biểu (BCTC)</label>
+                <input value={settings.preparerName} onChange={(e) => setSettings({ ...settings, preparerName: e.target.value })} />
+              </div>
+              <div className="form-field span-4">
+                <label>Phụ trách thu mua (Mẫu 01/TNDN)</label>
+                <input value={settings.purchasingOfficerName} onChange={(e) => setSettings({ ...settings, purchasingOfficerName: e.target.value })} />
+              </div>
+              <div className="form-field span-4">
+                <label>Số chứng chỉ hành nghề (nếu thuê ngoài)</label>
+                <input value={settings.accountingCertNo} onChange={(e) => setSettings({ ...settings, accountingCertNo: e.target.value })} placeholder="Tùy chọn trên Mẫu B 02 - DN" />
+              </div>
+              <div className="form-field span-4">
+                <label>Đơn vị cung cấp dịch vụ kế toán</label>
+                <input value={settings.accountingFirmName} onChange={(e) => setSettings({ ...settings, accountingFirmName: e.target.value })} placeholder="Tùy chọn trên Mẫu B 02 - DN" />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => setSettings(DEFAULT_GENERAL_SETTINGS)}
+            >
+              Khôi phục mặc định
+            </button>
+            <button type="submit" className="button primary" disabled={savingSettings}>
+              <AppIcon name="CheckCircle2" size={15} />
+              {savingSettings ? "Đang lưu..." : "Lưu cấu hình doanh nghiệp"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {activeTab === "norms" && (
+        <form
+          onSubmit={handleSaveGeneralSettings}
+          className="panel"
+          style={{ padding: 20, display: "flex", flexDirection: "column", gap: 18 }}
+        >
+          <div>
+            <h3 style={{ margin: "0 0 4px", fontSize: 15.5, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+              <AppIcon name="Cog" size={17} style={{ color: "var(--brand-strong)" }} />
+              Định mức Chi phí, Giá thành &amp; Tự điền (Autofill)
+            </h3>
+            <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted)" }}>
+              Các đơn giá và chi phí dưới đây sẽ được <strong>tự động điền sẵn (autofill)</strong> khi lập Phiếu cân thu mua hoặc Ghi nhận mẻ ép. Người vận hành vẫn có thể sửa tay trực tiếp trên từng phiếu nếu giá thực tế thay đổi.
+            </p>
+          </div>
+
+          {/* Nhóm 1: Autofill Thu mua Cơm dừa */}
+          <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--brand-strong)", marginBottom: 10 }}>
+              1. Định mức Tự điền Thu mua Cơm dừa (Phiếu cân 01/TNDN)
+            </div>
+            <div className="form-grid">
+              <div className="form-field span-4">
+                <label>Đơn giá cơm dừa mặc định (đ/kg)</label>
+                <input
+                  type="number"
+                  step="100"
+                  value={settings.defaultCopraUnitPrice}
+                  onChange={(e) => setSettings({ ...settings, defaultCopraUnitPrice: Number(e.target.value) })}
+                />
+              </div>
+              <div className="form-field span-4">
+                <label>Tiền bốc xếp / phụ phí mặc định (VNĐ/chuyến)</label>
+                <input
+                  type="number"
+                  step="50000"
+                  value={settings.defaultHandlingFeeVnd}
+                  onChange={(e) => setSettings({ ...settings, defaultHandlingFeeVnd: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Nhóm 2: Định mức Chi phí Ép/Lọc & Thu hồi */}
+          <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--brand-strong)", marginBottom: 10 }}>
+              2. Định mức Chi phí Sản xuất &amp; Thu hồi (Tự tính cho Mẻ ép)
+            </div>
+            <div className="form-grid">
+              <div className="form-field span-4">
+                <label>CP Điện 3 pha, nhân công &amp; lọc (đ/kg dầu thô)</label>
+                <input
+                  type="number"
+                  step="50"
+                  value={settings.defaultProcessingCostPerKgOil}
+                  onChange={(e) => setSettings({ ...settings, defaultProcessingCostPerKgOil: Number(e.target.value) })}
+                />
+              </div>
+              <div className="form-field span-4">
+                <label>CP Quản lý &amp; vận hành chung (đ/kg dầu thô)</label>
+                <input
+                  type="number"
+                  step="50"
+                  value={settings.defaultOverheadCostPerKgOil}
+                  onChange={(e) => setSettings({ ...settings, defaultOverheadCostPerKgOil: Number(e.target.value) })}
+                />
+              </div>
+              <div className="form-field span-4">
+                <label>Giá trị thu hồi Cám dừa (đ/kg cám)</label>
+                <input
+                  type="number"
+                  step="50"
+                  value={settings.defaultByproductRecoveryPerKg}
+                  onChange={(e) => setSettings({ ...settings, defaultByproductRecoveryPerKg: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Nhóm 3: Định mức Giá thành, Sản xuất & Thuế */}
+          <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--brand-strong)", marginBottom: 10 }}>
+              3. Định mức Giá thành Mục tiêu, Tỷ lệ Dầu &amp; Thuế
+            </div>
+            <div className="form-grid">
+              <div className="form-field span-3">
+                <label>Giá thành mục tiêu (đ/kg dầu)</label>
+                <input type="number" value={settings.targetUnitCostPerKg} onChange={(e) => setSettings({ ...settings, targetUnitCostPerKg: Number(e.target.value) })} />
+              </div>
+              <div className="form-field span-3">
+                <label>Tỷ trọng dầu chuẩn (kg/Lít)</label>
+                <input type="number" step="0.001" value={settings.oilDensityKgPerLiter} onChange={(e) => setSettings({ ...settings, oilDensityKgPerLiter: Number(e.target.value) })} />
+              </div>
+              <div className="form-field span-3">
+                <label>Thu hồi dầu mục tiêu tối thiểu (%)</label>
+                <input type="number" step="0.5" value={settings.targetYieldMinPct} onChange={(e) => setSettings({ ...settings, targetYieldMinPct: Number(e.target.value) })} />
+              </div>
+              <div className="form-field span-3">
+                <label>Thu hồi dầu mục tiêu tối đa (%)</label>
+                <input type="number" step="0.5" value={settings.targetYieldMaxPct} onChange={(e) => setSettings({ ...settings, targetYieldMaxPct: Number(e.target.value) })} />
+              </div>
+              <div className="form-field span-3">
+                <label>Thuế suất TNDN dự tính (%)</label>
+                <input type="number" step="1" value={settings.citRatePct} onChange={(e) => setSettings({ ...settings, citRatePct: Number(e.target.value) })} />
+              </div>
+              <div className="form-field span-3">
+                <label>Ngưỡng bắt buộc CK/UNC (VNĐ)</label>
+                <input type="number" step="500000" value={settings.nonCashThresholdVnd} onChange={(e) => setSettings({ ...settings, nonCashThresholdVnd: Number(e.target.value) })} />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => setSettings(DEFAULT_GENERAL_SETTINGS)}
+            >
+              Khôi phục mặc định
+            </button>
+            <button type="submit" className="button primary" disabled={savingSettings}>
+              <AppIcon name="CheckCircle2" size={15} />
+              {savingSettings ? "Đang lưu..." : "Lưu định mức & đơn giá"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {activeTab === "automation" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {/* PHẦN 1: CẢNH BÁO VẬN HÀNH, CÔNG NỢ & THUẾ TỰ ĐỘNG (#3) */}
+          <section className="panel" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="subsection" style={{ marginBottom: 0 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+                <AppIcon name="AlertTriangle" size={17} style={{ color: "var(--brand)" }} />
+                Cảnh báo Vận hành, Công nợ &amp; Thuế Tự động (Hằng ngày)
+              </h3>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" className="button" onClick={() => void loadAutomationData(selectedCloseMonth || undefined)} style={{ fontSize: 12.5 }}>
+                  <AppIcon name="RefreshCw" size={14} /> Quét lại ngay
+                </button>
+                <button type="button" className="button primary" onClick={handleCopyBriefing} disabled={!alertsData?.briefingText} style={{ fontSize: 12.5 }}>
+                  <AppIcon name="FileText" size={14} /> Copy Bản tin sáng gửi Zalo
+                </button>
+              </div>
+            </div>
+
+            {alertsLoading || !alertsData ? (
+              <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Đang quét dữ liệu vận hành, công nợ và thuế...</div>
+            ) : (
+              <>
+                <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, marginTop: 0 }}>
+                  <div className="kpi-card">
+                    <div className="kpi-label">Công nợ phải thu quá hạn (TK 131)</div>
+                    <div className="kpi-value tabular-nums" style={{ color: alertsData.debts.overdueArCount > 0 ? "#dc2626" : "#15803d" }}>
+                      {(alertsData.debts.overdueArAmount / 1_000_000).toFixed(1).replace(".", ",")} Tr
+                    </div>
+                    <div className="kpi-delta">
+                      {alertsData.debts.overdueArCount} HĐ phải thu quá hạn • {alertsData.debts.overdueApCount} HĐ phải trả quá hạn
+                    </div>
+                  </div>
+                  <div className="kpi-card">
+                    <div className="kpi-label">HĐ VAT ≥ {(alertsData.thresholds.nonCashThresholdVnd / 1_000_000).toFixed(0)}Tr thiếu UNC</div>
+                    <div className="kpi-value tabular-nums" style={{ color: alertsData.tax.pendingUncCount > 0 ? "#b45309" : "#15803d" }}>
+                      {alertsData.tax.pendingUncCount} HĐ
+                    </div>
+                    <div className="kpi-delta">
+                      VAT đang treo: {(alertsData.tax.pendingUncVatAmount / 1_000_000).toFixed(2).replace(".", ",")} Tr đ
+                    </div>
+                  </div>
+                  <div className="kpi-card">
+                    <div className="kpi-label">Mẻ ép tụt tỷ lệ thu hồi (&lt; {alertsData.thresholds.targetYieldMinPct}%)</div>
+                    <div className="kpi-value tabular-nums" style={{ color: alertsData.production.lowYieldCount > 0 ? "#dc2626" : "#15803d" }}>
+                      {alertsData.production.lowYieldCount} Mẻ ép
+                    </div>
+                    <div className="kpi-delta">
+                      {alertsData.production.lowYieldCount === 0 ? "Toàn bộ mẻ ép đạt định mức chuẩn" : "Cần kiểm tra độ ẩm dừa / trục vít ép"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Preview Bản tin Zalo */}
+                <pre
+                  style={{
+                    margin: 0,
+                    padding: "12px 14px",
+                    background: "var(--surface-2)",
+                    border: "1px solid var(--line)",
+                    borderRadius: 8,
+                    fontSize: 12.5,
+                    fontFamily: "inherit",
+                    whiteSpace: "pre-wrap",
+                    lineHeight: 1.55,
+                    color: "var(--ink)"
+                  }}
+                >
+                  {alertsData.briefingText}
+                </pre>
+
+                {alertsData.production.lowYieldBatches.length > 0 && (
+                  <div className="table-scroll">
+                    <table className="data-table compact tabular-nums" style={{ width: "100%" }}>
+                      <thead>
+                        <tr>
+                          <th>MÃ MẺ ÉP</th>
+                          <th>NGÀY ÉP</th>
+                          <th>THƯƠNG LÁI</th>
+                          <th style={{ textAlign: "right" }}>CƠM DỪA (KG)</th>
+                          <th style={{ textAlign: "right" }}>DẦU THU (KG)</th>
+                          <th style={{ textAlign: "right" }}>TỶ LỆ THU HỒI</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {alertsData.production.lowYieldBatches.map((b: any) => (
+                          <tr key={b.id}>
+                            <td style={{ fontWeight: 700, fontFamily: "monospace" }}>{b.batchCode}</td>
+                            <td>{b.batchDate}</td>
+                            <td>{b.supplierName}</td>
+                            <td style={{ textAlign: "right" }}>{b.rawMaterialKg.toLocaleString("vi-VN")}</td>
+                            <td style={{ textAlign: "right" }}>{b.crudeOilKg.toLocaleString("vi-VN")}</td>
+                            <td style={{ textAlign: "right", color: "#dc2626", fontWeight: 700 }}>
+                              {b.oilYieldRate}% (Thiếu {b.deficitPct}%)
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* PHẦN 2: TỰ ĐỘNG GỘP & CHỐT SỔ CUỐI THÁNG (#4) */}
+          <section className="panel" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="subsection" style={{ marginBottom: 0 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+                <AppIcon name="Package" size={17} style={{ color: "var(--brand)" }} />
+                Tự động Gộp Bảng kê 01/TNDN &amp; Chốt sổ Cuối tháng
+              </h3>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 600 }}>Chọn tháng chốt sổ:</span>
+                <select
+                  value={selectedCloseMonth}
+                  onChange={(e) => setSelectedCloseMonth(e.target.value)}
+                  style={{ width: 140 }}
+                >
+                  {(monthlyClose?.availableMonths || []).map((m: string) => (
+                    <option key={m} value={m}>Tháng {m.slice(5)}/{m.slice(0, 4)}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {monthlyCloseLoading || !monthlyClose ? (
+              <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Đang tổng hợp bộ hồ sơ chốt tháng...</div>
+            ) : (
+              <>
+                <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12, marginTop: 0 }}>
+                  <div className="kpi-card">
+                    <div className="kpi-label">Phiếu cân gộp 01/TNDN</div>
+                    <div className="kpi-value tabular-nums">{monthlyClose.tndn01Summary.rowCount} phiếu</div>
+                    <div className="kpi-delta">{monthlyClose.tndn01Summary.totalKg.toLocaleString("vi-VN")} kg cơm dừa</div>
+                  </div>
+                  <div className="kpi-card">
+                    <div className="kpi-label">Tổng tiền mua không HĐ</div>
+                    <div className="kpi-value tabular-nums" style={{ color: "var(--brand-strong)" }}>
+                      {(monthlyClose.tndn01Summary.totalAmount / 1_000_000).toFixed(1).replace(".", ",")} Tr
+                    </div>
+                    <div className="kpi-delta">Sẵn sàng in Mẫu 01/TNDN tháng</div>
+                  </div>
+                  <div className="kpi-card">
+                    <div className="kpi-label">Doanh thu bán hàng tháng</div>
+                    <div className="kpi-value tabular-nums" style={{ color: "#15803d" }}>
+                      {(monthlyClose.financialSummary.totalRevenue / 1_000_000).toFixed(1).replace(".", ",")} Tr
+                    </div>
+                    <div className="kpi-delta">{monthlyClose.financialSummary.batchCount} mẻ ép • {monthlyClose.financialSummary.avgYieldPct}% dầu</div>
+                  </div>
+                  <div className="kpi-card">
+                    <div className="kpi-label">Thuế GTGT dự kiến nộp tháng</div>
+                    <div className="kpi-value tabular-nums" style={{ color: "#b45309" }}>
+                      {(monthlyClose.financialSummary.netVatPayable / 1_000_000).toFixed(2).replace(".", ",")} Tr
+                    </div>
+                    <div className="kpi-delta">{monthlyClose.financialSummary.pendingUncCount} HĐ ≥ 5Tr thiếu UNC</div>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", paddingTop: 6 }}>
+                  <button
+                    type="button"
+                    className="button primary"
+                    disabled={monthlyClose.tndn01Summary.rowCount === 0}
+                    onClick={() =>
+                      setTndnModalData({
+                        month: monthlyClose.month,
+                        totalKg: monthlyClose.tndn01Summary.totalKg,
+                        totalAmount: monthlyClose.tndn01Summary.totalAmount,
+                        rows: monthlyClose.tndn01Summary.rows
+                      })
+                    }
+                  >
+                    <AppIcon name="Printer" size={15} />
+                    Xem &amp; In Bảng kê 01/TNDN gộp tháng (A4)
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={monthlyClose.tndn01Summary.rowCount === 0}
+                    onClick={handleExportMonthlyTndnCsv}
+                  >
+                    <AppIcon name="Download" size={15} />
+                    Tải Bảng kê 01/TNDN (.CSV)
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={closingBackupBusy}
+                    onClick={handleCreateMonthlyCloseSnapshot}
+                  >
+                    <AppIcon name="ShieldCheck" size={15} />
+                    {closingBackupBusy ? "Đang tạo snapshot..." : `Tạo Snapshot Chốt sổ Tháng ${monthlyClose.month.slice(5)}/${monthlyClose.month.slice(0, 4)}`}
+                  </button>
+                  <a href="/modules/accounting" className="button">
+                    <AppIcon name="FileText" size={15} />
+                    Mở BCTC Mẫu B 02 – DN &amp; Thuế GTGT →
+                  </a>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
       {activeTab === "audit" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Summary KPI Strip */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
+          <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, marginTop: 0 }}>
             <div className="kpi-card">
               <div className="kpi-label" style={{ display: "flex", alignItems: "center" }}>
                 Tổng sự kiện khớp bộ lọc
@@ -694,8 +1449,122 @@ export default function SystemAuditBackupScreen() {
 
       {activeTab === "backup" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {/* Go-Live Reset & Demo Data Switcher Card */}
+          <div
+            className="panel"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 14,
+              border: "1px solid var(--line)",
+              background: "var(--surface-2)"
+            }}
+          >
+            <div style={{ maxWidth: 560 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ink)", display: "flex", alignItems: "center", gap: 8 }}>
+                <AppIcon name="Database" size={17} style={{ color: "var(--brand)" }} />
+                Chuyển đổi Dữ liệu Vận hành thật / Dữ liệu Mẫu (Demo)
+              </h3>
+              <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
+                Bấm <strong>Reset để Vận hành thật</strong> để xóa sạch chứng từ/mẻ ép/công nợ mẫu (giữ nguyên tài khoản <code>admin1</code> &amp; cấu hình công ty). Có thể bấm <strong>Nạp lại Dữ liệu mẫu</strong> bất cứ lúc nào để trình diễn hoặc kiểm thử.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                disabled={resettingGoLive || loadingDemo}
+                onClick={handleResetGoLive}
+                style={{
+                  padding: "9px 14px",
+                  borderRadius: 8,
+                  border: "1px solid #fecaca",
+                  background: "#fef2f2",
+                  color: "#b91c1c",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: resettingGoLive || loadingDemo ? "not-allowed" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6
+                }}
+              >
+                <AppIcon name="Trash2" size={15} />
+                {resettingGoLive ? "Đang xóa..." : "Reset để Vận hành thật"}
+              </button>
+              <button
+                type="button"
+                disabled={resettingGoLive || loadingDemo}
+                onClick={handleLoadDemoData}
+                style={{
+                  padding: "9px 14px",
+                  borderRadius: 8,
+                  border: "none",
+                  background: "var(--brand)",
+                  color: "#ffffff",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: resettingGoLive || loadingDemo ? "not-allowed" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6
+                }}
+              >
+                <AppIcon name="RotateCcw" size={15} />
+                {loadingDemo ? "Đang nạp..." : "Nạp lại Dữ liệu mẫu"}
+              </button>
+            </div>
+            {dataProgress && (
+              <div style={{ width: "100%", marginTop: 6 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, marginBottom: 6 }}>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      color:
+                        dataProgress.tone === "success"
+                          ? "#15803d"
+                          : dataProgress.tone === "error"
+                            ? "#b91c1c"
+                            : "var(--brand-strong)"
+                    }}
+                  >
+                    {dataProgress.label}
+                  </span>
+                  <span className="tabular-nums" style={{ fontWeight: 700, color: "var(--ink)" }}>
+                    {dataProgress.pct}%
+                  </span>
+                </div>
+                <div
+                  style={{
+                    width: "100%",
+                    height: 8,
+                    borderRadius: 999,
+                    background: "var(--line, #e5dfd5)",
+                    overflow: "hidden"
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${dataProgress.pct}%`,
+                      height: "100%",
+                      borderRadius: 999,
+                      transition: "width 0.35s ease",
+                      background:
+                        dataProgress.tone === "success"
+                          ? "#16a34a"
+                          : dataProgress.tone === "error"
+                            ? "#dc2626"
+                            : "var(--brand, #9A7B4F)"
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Summary KPI Strip */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
+          <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, marginTop: 0 }}>
             <div className="kpi-card">
               <div className="kpi-label">Bản sao lưu gần nhất</div>
               <div className="kpi-value tabular-nums" style={{ color: "#0f172a", fontSize: 18, marginTop: 6 }}>
@@ -1114,6 +1983,8 @@ export default function SystemAuditBackupScreen() {
           </div>
         </div>
       )}
+      <MonthlyTndn01PrintModal data={tndnModalData} onClose={() => setTndnModalData(null)} />
+      </div>
     </AppShell>
   );
 }

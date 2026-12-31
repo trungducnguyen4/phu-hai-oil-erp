@@ -34,6 +34,7 @@ export function FinancialWaterfallChart({
 
   const bars: {
     name: string;
+    line2?: string;
     start: number;
     end: number;
     val: number;
@@ -50,59 +51,56 @@ export function FinancialWaterfallChart({
       val: revM,
       type: "positive",
       color: "#475569",
-      pct: "100%"
+      pct: "100%",
+      tooltip: `Tổng doanh thu bán hàng 3 tháng: ${revM.toFixed(1)} Tr đ`
     },
     {
-      name: "Giá vốn & Vận hành",
+      name: "Chi phí NL",
+      line2: "& vận hành",
       start: revM,
       end: revM - opexM,
       val: -opexM,
       type: "negative",
       color: "#E11D48",
-      opacity: 0.75,
-      pct: `${((totalOpex / totalRevenue) * 100).toFixed(1)}%`,
-      tooltip: "Cơm dừa + Ép/Lọc + Điện xưởng"
-    },
-    {
-      name: "EBITDA",
-      start: 0,
-      end: ebitdaM,
-      val: ebitdaM,
-      type: "subtotal",
-      color: "#334155",
-      pct: `${((ebitda / totalRevenue) * 100).toFixed(1)}%`
+      opacity: 0.78,
+      pct: `${((totalOpex / Math.max(totalRevenue, 1)) * 100).toFixed(1)}%`,
+      tooltip: `Chi phí nguyên liệu & vận hành (Cơm dừa + Ép/Lọc + Điện xưởng): ${opexM.toFixed(1)} Tr đ`
     },
     {
       name: "Khấu hao",
-      start: ebitdaM,
-      end: ebitdaM - deprM,
+      line2: "máy móc",
+      start: revM - opexM,
+      end: revM - opexM - deprM,
       val: -deprM,
       type: "negative",
       color: "#94A3B8",
-      pct: `${((depreciation3M / totalRevenue) * 100).toFixed(1)}%`
+      pct: `${((depreciation3M / Math.max(totalRevenue, 1)) * 100).toFixed(1)}%`,
+      tooltip: `Khấu hao máy móc & nhà xưởng (3 tháng): ${deprM.toFixed(1)} Tr đ`
     },
     {
       name: "Lãi ròng",
+      line2: "thực tế",
       start: 0,
       end: netM,
       val: netM,
       type: "total",
       color: "#059669",
-      pct: `${((netProfit / totalRevenue) * 100).toFixed(1)}%`
+      pct: `${((netProfit / Math.max(totalRevenue, 1)) * 100).toFixed(1)}%`,
+      tooltip: `Lãi ròng thực tế sau mọi chi phí & khấu hao: ${netM.toFixed(1)} Tr đ`
     }
   ];
 
   // SVG dimensions for Waterfall
   const svgW = 460;
-  const svgH = 280;
+  const svgH = 286;
   const padL = 45;
   const padR = 20;
   const padT = 30;
-  const padB = 40;
+  const padB = 46;
 
   const maxVal = 7000; // 7,000 Tr
   const getY = (val: number) => padT + (svgH - padT - padB) * (1 - val / maxVal);
-  const colW = 54;
+  const colW = 66;
   const colGap = (svgW - padL - padR - bars.length * colW) / (bars.length - 1);
 
   return (
@@ -122,13 +120,13 @@ export function FinancialWaterfallChart({
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
-              {subTab === "waterfall" ? "Cấu trúc Thác Nước P&L (3 Tháng)" : "Phân tích Điểm Hòa Vốn CVP"}
+              {subTab === "waterfall" ? "Cơ cấu Lời - Lỗ (3 Tháng)" : "Mức ép tối thiểu để Hòa vốn"}
             </span>
           </div>
           <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: 2 }}>
             {subTab === "waterfall"
-              ? "Bóc tách từng thành phần chi phí từ Doanh thu đến Lợi nhuận ròng"
-              : `Vùng an toàn gấp ${(safetyMarginRate / 100).toFixed(1)}x so với điểm hòa vốn tối thiểu`}
+              ? "Từ doanh thu bán hàng trừ chi phí nguyên liệu, vận hành & khấu hao ra tiền lời thực tế"
+              : `Xưởng đang ép gấp ${(safetyMarginRate / 100).toFixed(1).replace(".", ",")} lần mức hòa vốn tối thiểu`}
           </div>
         </div>
 
@@ -149,7 +147,7 @@ export function FinancialWaterfallChart({
               boxShadow: subTab === "waterfall" ? "0 1px 2px rgba(0,0,0,0.06)" : "none"
             }}
           >
-            Thác Nước P&amp;L
+            Cơ cấu Lời - Lỗ
           </button>
           <button
             type="button"
@@ -166,7 +164,7 @@ export function FinancialWaterfallChart({
               boxShadow: subTab === "cvp" ? "0 1px 2px rgba(0,0,0,0.06)" : "none"
             }}
           >
-            Hòa Vốn (CVP)
+            Mức Hòa vốn
           </button>
         </div>
       </div>
@@ -251,7 +249,9 @@ export function FinancialWaterfallChart({
                     fill={bar.color}
                     style={{ fontVariantNumeric: "tabular-nums" }}
                   >
-                    {bar.val > 0 ? `+${bar.val.toFixed(0)}` : bar.val.toFixed(0)}
+                    {bar.val > 0
+                      ? `+${Math.round(bar.val).toLocaleString("vi-VN")} Tr`
+                      : `${Math.round(bar.val).toLocaleString("vi-VN")} Tr`}
                   </text>
 
                   {/* Percentage badge inside bar (if tall enough) or outside above bar */}
@@ -270,13 +270,14 @@ export function FinancialWaterfallChart({
                   {/* Label under bar */}
                   <text
                     x={x + colW / 2}
-                    y={svgH - padB + 16}
+                    y={svgH - padB + 15}
                     textAnchor="middle"
-                    fontSize="9"
+                    fontSize="9.5"
                     fill="#334155"
                     fontWeight="600"
                   >
-                    {bar.name}
+                    <tspan x={x + colW / 2} dy="0">{bar.name}</tspan>
+                    {bar.line2 && <tspan x={x + colW / 2} dy="12">{bar.line2}</tspan>}
                   </text>
                 </g>
               );
@@ -289,16 +290,15 @@ export function FinancialWaterfallChart({
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              fontSize: "11px",
+              fontSize: "11.5px",
               paddingTop: 8,
               borderTop: "1px solid #f1f5f9",
               color: "var(--muted)",
               fontVariantNumeric: "tabular-nums"
             }}
           >
-            <span>Biên EBITDA: <strong style={{ color: "#334155" }}>{((ebitda / totalRevenue) * 100).toFixed(1)}%</strong></span>
-            <span>Biên Lãi ròng: <strong style={{ color: "#059669" }}>{((netProfit / totalRevenue) * 100).toFixed(1)}%</strong></span>
-            <span>Giá vốn &amp; Vận hành: <strong style={{ color: "#E11D48" }}>{((totalOpex / totalRevenue) * 100).toFixed(1)}%</strong></span>
+            <span>Tỷ lệ lãi ròng: <strong style={{ color: "#15803d" }}>{((netProfit / Math.max(totalRevenue, 1)) * 100).toFixed(1).replace(".", ",")}%</strong></span>
+            <span>Tỷ lệ chi phí vận hành: <strong style={{ color: "#dc2626" }}>{((totalOpex / Math.max(totalRevenue, 1)) * 100).toFixed(1).replace(".", ",")}%</strong></span>
           </div>
         </div>
       ) : (

@@ -3,7 +3,9 @@ import Head from "next/head";
 import type { TraderSupplierItem, TraderType } from "@domain/types";
 import { AppShell } from "../components/app-shell";
 import { AppIcon } from "../components/icons";
-import { fetchApi } from "../lib/api";
+import { ActivityTimeline } from "../components/activity-timeline";
+import { API_BASE_URL, fetchApi } from "../lib/api";
+import { formatVnLicensePlate } from "../lib/vn-plate";
 
 function normalizePhone(phone?: string): string {
   if (!phone) return "";
@@ -97,8 +99,8 @@ export default function MasterDataScreen() {
       setSaving(true);
       setFeedback(null);
       const url = editingItem
-        ? `http://localhost:4000/api/suppliers/${editingItem.id}`
-        : "http://localhost:4000/api/suppliers";
+        ? `${API_BASE_URL}/suppliers/${editingItem.id}`
+        : `${API_BASE_URL}/suppliers`;
       const method = editingItem ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -137,7 +139,7 @@ export default function MasterDataScreen() {
   async function handleDelete(item: TraderSupplierItem) {
     if (!confirm(`Xác nhận xóa "${item.name}" khỏi danh mục?`)) return;
     try {
-      const res = await fetch(`http://localhost:4000/api/suppliers/${item.id}`, {
+      const res = await fetch(`${API_BASE_URL}/suppliers/${item.id}`, {
         method: "DELETE"
       });
       if (!res.ok) {
@@ -310,20 +312,19 @@ export default function MasterDataScreen() {
                   <th style={{ minWidth: 210 }}>Thương lái / Đối tác</th>
                   <th style={{ minWidth: 220 }}>Thông tin liên hệ &amp; Xe</th>
                   <th style={{ width: 150, textAlign: "right", whiteSpace: "nowrap" }}>Giao dịch</th>
-                  <th style={{ width: 230, textAlign: "center", whiteSpace: "nowrap" }}>Liên hệ nhanh</th>
                   <th style={{ width: 120, textAlign: "center", whiteSpace: "nowrap" }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={5} style={{ textAlign: "center", padding: 28, color: "var(--muted)" }}>
+                    <td colSpan={4} style={{ textAlign: "center", padding: 28, color: "var(--muted)" }}>
                       Đang tải danh sách thương lái...
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ textAlign: "center", padding: 32, color: "var(--muted)" }}>
+                    <td colSpan={4} style={{ textAlign: "center", padding: 32, color: "var(--muted)" }}>
                       Chưa có dữ liệu thương lái trong nhóm này.
                     </td>
                   </tr>
@@ -361,97 +362,6 @@ export default function MasterDataScreen() {
                           <div className="tabular-nums" style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
                             {item.transactionCount} chứng từ {item.lastTransactionDate ? `• ${item.lastTransactionDate}` : ""}
                           </div>
-                        </td>
-
-                        <td style={{ textAlign: "center" }}>
-                          {cleanPhone ? (
-                            <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                              {isMobileDevice ? (
-                                <a
-                                  href={`tel:${cleanPhone}`}
-                                  title={`Gọi SIM thường tới ${item.phone}`}
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: 4,
-                                    padding: "5px 10px",
-                                    borderRadius: 6,
-                                    background: "var(--brand)",
-                                    color: "#ffffff",
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    whiteSpace: "nowrap",
-                                    textDecoration: "none"
-                                  }}
-                                >
-                                  <AppIcon name="PhoneCall" size={12} />
-                                  Gọi SIM
-                                </a>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled
-                                  title="Gọi SIM chỉ khả dụng khi mở trên trình duyệt điện thoại"
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: 4,
-                                    padding: "5px 10px",
-                                    borderRadius: 6,
-                                    background: "#f1f5f9",
-                                    color: "#94a3b8",
-                                    border: "1px solid #e2e8f0",
-                                    fontSize: 12,
-                                    fontWeight: 600,
-                                    whiteSpace: "nowrap",
-                                    cursor: "not-allowed"
-                                  }}
-                                >
-                                  <AppIcon name="PhoneCall" size={12} />
-                                  Gọi SIM
-                                </button>
-                              )}
-
-                              <a
-                                href={`https://zalo.me/${cleanPhone}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                title={`Gọi / Nhắn Zalo ${item.phone}`}
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 4,
-                                  padding: "5px 10px",
-                                  borderRadius: 6,
-                                  background: "#0068FF",
-                                  color: "#ffffff",
-                                  fontSize: 12,
-                                  fontWeight: 700,
-                                  whiteSpace: "nowrap",
-                                  textDecoration: "none"
-                                }}
-                              >
-                                <AppIcon name="MessageCircle" size={12} />
-                                Gọi Zalo
-                              </a>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="button"
-                              onClick={() => openEditModal(item)}
-                              style={{
-                                padding: "4px 9px",
-                                fontSize: 11,
-                                color: "#64748b",
-                                background: "#f8fafc",
-                                border: "1px dashed #cbd5e1",
-                                whiteSpace: "nowrap"
-                              }}
-                            >
-                              + Thêm SĐT
-                            </button>
-                          )}
                         </td>
 
                         <td style={{ textAlign: "center" }}>
@@ -579,9 +489,11 @@ export default function MasterDataScreen() {
                   <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Biển số xe quen</label>
                   <input
                     type="text"
+                    spellCheck={false}
+                    autoCapitalize="characters"
                     value={formState.vehiclePlate}
-                    onChange={(e) => setFormState((p) => ({ ...p, vehiclePlate: e.target.value }))}
-                    placeholder="VD: 71C-123.45"
+                    onChange={(e) => setFormState((p) => ({ ...p, vehiclePlate: formatVnLicensePlate(e.target.value) }))}
+                    placeholder="VD: 59G2-137.76 hoặc 71C-123.45"
                     style={{ width: "100%" }}
                   />
                 </div>
@@ -607,6 +519,11 @@ export default function MasterDataScreen() {
                   {saving ? "Đang lưu..." : "Lưu thông tin"}
                 </button>
               </div>
+              {editingItem && (
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line, #eae4da)" }}>
+                  <ActivityTimeline entityType="supplier" entityId={editingItem.id} limit={8} compact />
+                </div>
+              )}
             </form>
           </div>
         </div>

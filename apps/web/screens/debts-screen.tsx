@@ -4,6 +4,7 @@ import { AppShell } from "../components/app-shell";
 import { HelpTooltip } from "../components/help-tooltip";
 import { AppIcon } from "../components/icons";
 import { PeriodFilter, PeriodFilterValue } from "../components/period-filter";
+import { HorizontalBarChartCard } from "../components/horizontal-bar-chart-card";
 import { fetchApi, postApi } from "../lib/api";
 
 interface DebtInvoiceItem {
@@ -76,15 +77,15 @@ export default function DebtsScreen() {
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const loadData = useCallback(async (selectedPeriod: PeriodFilterValue) => {
-    setLoading(true);
+  const loadData = useCallback(async (selectedPeriod: PeriodFilterValue, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetchApi<DebtsSummaryResponse>(`/debts/summary?period=${selectedPeriod}`);
       setData(res);
     } catch (err) {
       console.error("Failed to fetch debts summary:", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -130,7 +131,7 @@ export default function DebtsScreen() {
           text: `Đã lập ${channel === "bank" ? "Báo nợ NH / UNC (BN)" : "Phiếu chi (PC)"} thanh toán chứng từ ${inv.voucherNo} (${formatMoney(inv.remainingAmount)}).`
         });
       }
-      await loadData(period);
+      await loadData(period, true);
     } catch (err: any) {
       setMessage({
         type: "err",
@@ -301,6 +302,106 @@ export default function DebtsScreen() {
         </div>
       )}
 
+      {/* Top Row: Top 5 Debt Concentration Bar Chart + Aging Report side-by-side */}
+      {!loading && data && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 480px), 1fr))",
+            gap: 16,
+            marginTop: "18px",
+            alignItems: "stretch"
+          }}
+        >
+          <HorizontalBarChartCard
+            title={
+              activeTab === "AR"
+                ? "Top 5 Khách hàng còn nợ lớn nhất (TK 131)"
+                : "Top 5 Thương lái & NCC cần thanh toán lớn nhất (TK 331)"
+            }
+            tooltip="Biểu đồ thanh ngang so sánh dư nợ còn lại giữa các đối tác lớn nhất trong kỳ để ưu tiên thu hồi hoặc chi trả."
+            iconName="Wallet"
+            items={[...filteredCounterparties]
+              .filter((cp) => cp.remainingAmount > 0)
+              .sort((a, b) => b.remainingAmount - a.remainingAmount)
+              .slice(0, 5)
+              .map((cp) => ({
+                id: cp.key,
+                label: cp.name,
+                sublabel: `${cp.unpaidInvoiceCount} chứng từ chưa tất toán`,
+                value: cp.remainingAmount,
+                displayValue: `${(cp.remainingAmount / 1_000_000).toFixed(1)} Tr`,
+                color: cp.overdueAmount > 0 ? "#dc2626" : "#9a7248",
+                badgeText: cp.maxOverdueDays > 0 ? `Quá hạn ${cp.maxOverdueDays} ngày` : "Trong hạn",
+                badgeBg: cp.maxOverdueDays > 0 ? "#fee2e2" : "#ecfdf5",
+                badgeColor: cp.maxOverdueDays > 0 ? "#b91c1c" : "#047857"
+              }))}
+          />
+
+          <section className="panel" style={{ marginBottom: 16 }}>
+            <div className="subsection" style={{ marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+                <AppIcon name="Clock" size={17} style={{ color: "var(--brand)" }} />
+                Phân tích Tuổi nợ (TK 131 &amp; TK 331)
+                <HelpTooltip text="Phân nhóm toàn bộ dư nợ hiện tại theo mức độ quá hạn (Trong hạn, 1–15 ngày, 16–30 ngày, > 30 ngày) cho cả Phải thu KH và Phải trả NCC." />
+              </h3>
+            </div>
+            <div className="table-scroll">
+              <table className="data-table compact tabular-nums" style={{ width: "100%" }}>
+                <thead>
+                  <tr>
+                    <th>NHÓM TUỔI NỢ</th>
+                    <th style={{ textAlign: "right" }}>PHẢI THU (131)</th>
+                    <th style={{ textAlign: "right" }}>%</th>
+                    <th style={{ textAlign: "right" }}>PHẢI TRẢ (331)</th>
+                    <th style={{ textAlign: "right" }}>%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.agingBuckets || []).map((b) => {
+                    const isOver = b.key !== "CURRENT";
+                    const arPct = totalAgingAr > 0 ? ((b.arAmount / totalAgingAr) * 100).toFixed(1) : "0.0";
+                    const apPct = totalAgingAp > 0 ? ((b.apAmount / totalAgingAp) * 100).toFixed(1) : "0.0";
+                    return (
+                      <tr key={b.key}>
+                        <td style={{ fontWeight: 700, fontSize: 12.5, color: isOver ? "#b91c1c" : "#065f46" }}>
+                          {b.label}
+                        </td>
+                        <td style={{ textAlign: "right", fontWeight: 700, color: "#0f7bbf", fontVariantNumeric: "tabular-nums" }}>
+                          {formatMoney(b.arAmount)}
+                        </td>
+                        <td style={{ textAlign: "right", color: "#64748b", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+                          {arPct}%
+                        </td>
+                        <td style={{ textAlign: "right", fontWeight: 700, color: "#d97706", fontVariantNumeric: "tabular-nums" }}>
+                          {formatMoney(b.apAmount)}
+                        </td>
+                        <td style={{ textAlign: "right", color: "#64748b", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+                          {apPct}%
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr style={{ background: "#faf6f1", fontWeight: 800 }}>
+                    <td style={{ color: "var(--brand-strong)" }}>TỔNG CÒN LẠI</td>
+                    <td style={{ textAlign: "right", color: "#0f7bbf", fontVariantNumeric: "tabular-nums" }}>
+                      {formatMoney(totalAgingAr)}
+                    </td>
+                    <td style={{ textAlign: "right" }}>100%</td>
+                    <td style={{ textAlign: "right", color: "#d97706", fontVariantNumeric: "tabular-nums" }}>
+                      {formatMoney(totalAgingAp)}
+                    </td>
+                    <td style={{ textAlign: "right" }}>100%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* Main Canonical Panel */}
       <section className="panel" style={{ marginTop: "18px" }}>
         {/* Header + Segmented Switcher */}
@@ -345,8 +446,7 @@ export default function DebtsScreen() {
               >
                 {[
                   { id: "AR" as const, label: `Phải thu KH (${kpis?.unpaidArCount ?? 0})` },
-                  { id: "AP" as const, label: `Phải trả NCC (${kpis?.unpaidApCount ?? 0})` },
-                  { id: "AGING" as const, label: "Phân tích Tuổi nợ" }
+                  { id: "AP" as const, label: `Phải trả NCC (${kpis?.unpaidApCount ?? 0})` }
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -386,70 +486,6 @@ export default function DebtsScreen() {
             <div style={{ padding: "36px", textAlign: "center", color: "#64748b" }}>
               Đang tổng hợp sổ công nợ từ dữ liệu chứng từ...
             </div>
-          ) : activeTab === "AGING" ? (
-            /* TAB 3: AGING REPORT */
-            <div className="table-scroll">
-              <table className="data-table compact tabular-nums" style={{ width: "100%" }}>
-                  <thead>
-                    <tr>
-                      <th>NHÓM TUỔI NỢ</th>
-                      <th style={{ textAlign: "right" }}>PHẢI THU KH (TK 131)</th>
-                      <th style={{ textAlign: "right" }}>SỐ HĐ THU</th>
-                      <th style={{ textAlign: "right" }}>TỶ TRỌNG 131</th>
-                      <th style={{ textAlign: "right" }}>PHẢI TRẢ NCC (TK 331)</th>
-                      <th style={{ textAlign: "right" }}>SỐ HĐ TRẢ</th>
-                      <th style={{ textAlign: "right" }}>TỶ TRỌNG 331</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(data?.agingBuckets || []).map((b) => {
-                      const isOver = b.key !== "CURRENT";
-                      const arPct = totalAgingAr > 0 ? ((b.arAmount / totalAgingAr) * 100).toFixed(1) : "0.0";
-                      const apPct = totalAgingAp > 0 ? ((b.apAmount / totalAgingAp) * 100).toFixed(1) : "0.0";
-                      return (
-                        <tr key={b.key}>
-                          <td style={{ fontWeight: 700, color: isOver ? "#b91c1c" : "#065f46" }}>
-                            {b.label}
-                          </td>
-                          <td style={{ textAlign: "right", fontWeight: 700, color: "#0f7bbf", fontVariantNumeric: "tabular-nums" }}>
-                            {formatMoney(b.arAmount)}
-                          </td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{b.arCount}</td>
-                          <td style={{ textAlign: "right", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
-                            {arPct}%
-                          </td>
-                          <td style={{ textAlign: "right", fontWeight: 700, color: "#d97706", fontVariantNumeric: "tabular-nums" }}>
-                            {formatMoney(b.apAmount)}
-                          </td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{b.apCount}</td>
-                          <td style={{ textAlign: "right", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
-                            {apPct}%
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr style={{ background: "#ecfdf5", fontWeight: 800 }}>
-                      <td style={{ color: "#065f46" }}>TỔNG CÔNG NỢ CÒN LẠI</td>
-                      <td style={{ textAlign: "right", color: "#0f7bbf", fontVariantNumeric: "tabular-nums" }}>
-                        {formatMoney(totalAgingAr)}
-                      </td>
-                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                        {kpis?.unpaidArCount ?? 0}
-                      </td>
-                      <td style={{ textAlign: "right" }}>100%</td>
-                      <td style={{ textAlign: "right", color: "#d97706", fontVariantNumeric: "tabular-nums" }}>
-                        {formatMoney(totalAgingAp)}
-                      </td>
-                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                        {kpis?.unpaidApCount ?? 0}
-                      </td>
-                      <td style={{ textAlign: "right" }}>100%</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
           ) : (
             /* TAB 1 & TAB 2: AR / AP COUNTERPARTY LEDGER */
             <div>

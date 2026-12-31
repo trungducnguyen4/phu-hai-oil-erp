@@ -2,10 +2,8 @@ import React, { useEffect, useState } from "react";
 import { AppShell } from "../components/app-shell";
 import { AppIcon } from "../components/icons";
 import { HelpTooltip } from "../components/help-tooltip";
-import { PaybackCurveChart } from "../components/payback-curve-chart";
-import { FinancialWaterfallChart } from "../components/financial-waterfall-chart";
-import { FinancialForecastSimulator } from "../components/financial-forecast-simulator";
-import { fetchApi } from "../lib/api";
+import { CapitalOverviewBento } from "../components/capital-overview-bento";
+import { API_BASE_URL, fetchApi } from "../lib/api";
 import type {
   CapitalAsset,
   Shareholder,
@@ -83,7 +81,7 @@ export default function CapitalInvestmentScreen() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const res = await fetch("http://localhost:4000/api/capital/feasibility-summary").then((r) => r.json());
+      const res = await fetchApi<any>("/capital/feasibility-summary");
       if (res && res.feasibility) {
         setMetrics(res.feasibility);
         setAssets(res.assets || []);
@@ -119,7 +117,7 @@ export default function CapitalInvestmentScreen() {
 
   const handleSaveInlineEdit = async (id: string) => {
     try {
-      await fetch(`http://localhost:4000/api/capital/assets/${id}`, {
+      await fetch(`${API_BASE_URL}/capital/assets/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -141,7 +139,7 @@ export default function CapitalInvestmentScreen() {
   const handleCreateAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch("http://localhost:4000/api/capital/assets", {
+      await fetch(`${API_BASE_URL}/capital/assets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -172,7 +170,7 @@ export default function CapitalInvestmentScreen() {
   const handleCreateContribution = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch("http://localhost:4000/api/capital/contributions", {
+      await fetch(`${API_BASE_URL}/capital/contributions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -234,514 +232,101 @@ export default function CapitalInvestmentScreen() {
         </div>
 
         {/* Tab Navigation */}
-        <div style={{ display: "flex", gap: "8px", margin: "20px 0 16px", borderBottom: "1px solid var(--line)" }}>
+        <div style={{ display: "flex", gap: "4px", margin: "16px 0 18px", borderBottom: "1px solid var(--line)", overflowX: "auto" }}>
           <button
             type="button"
             className="tab-button"
             onClick={() => setActiveTab("feasibility")}
             style={{
-              padding: "10px 18px",
+              padding: "10px 14px",
               border: "none",
-              borderBottom: activeTab === "feasibility" ? "2px solid #059669" : "2px solid transparent",
+              borderBottom: activeTab === "feasibility" ? "2px solid var(--brand)" : "2px solid transparent",
               background: "transparent",
-              color: activeTab === "feasibility" ? "#059669" : "var(--muted)",
+              color: activeTab === "feasibility" ? "var(--ink)" : "var(--muted)",
               fontWeight: activeTab === "feasibility" ? 700 : 500,
-              fontSize: "14px",
+              fontSize: "13.5px",
               cursor: "pointer",
               display: "inline-flex",
               alignItems: "center",
-              gap: 8
+              gap: 7,
+              whiteSpace: "nowrap"
             }}
           >
-            <AppIcon name="BarChart3" size={16} />
-            1. Bài toán Kinh doanh &amp; Điểm hòa vốn
+            <AppIcon name="BarChart3" size={15} />
+            Tổng quan hiệu quả
           </button>
           <button
             type="button"
             className="tab-button"
             onClick={() => setActiveTab("assets")}
             style={{
-              padding: "10px 18px",
+              padding: "10px 14px",
               border: "none",
-              borderBottom: activeTab === "assets" ? "2px solid #059669" : "2px solid transparent",
+              borderBottom: activeTab === "assets" ? "2px solid var(--brand)" : "2px solid transparent",
               background: "transparent",
-              color: activeTab === "assets" ? "#059669" : "var(--muted)",
+              color: activeTab === "assets" ? "var(--ink)" : "var(--muted)",
               fontWeight: activeTab === "assets" ? 700 : 500,
-              fontSize: "14px",
+              fontSize: "13.5px",
               cursor: "pointer",
               display: "inline-flex",
               alignItems: "center",
-              gap: 8
+              gap: 7,
+              whiteSpace: "nowrap"
             }}
           >
-            <AppIcon name="Cog" size={16} />
-            2. Danh mục Máy móc &amp; Khấu hao ({assets.length})
+            <AppIcon name="Cog" size={15} />
+            Máy móc &amp; Khấu hao ({assets.length})
           </button>
           <button
             type="button"
             className="tab-button"
             onClick={() => setActiveTab("shareholders")}
             style={{
-              padding: "10px 18px",
+              padding: "10px 14px",
               border: "none",
-              borderBottom: activeTab === "shareholders" ? "2px solid #059669" : "2px solid transparent",
+              borderBottom: activeTab === "shareholders" ? "2px solid var(--brand)" : "2px solid transparent",
               background: "transparent",
-              color: activeTab === "shareholders" ? "#059669" : "var(--muted)",
+              color: activeTab === "shareholders" ? "var(--ink)" : "var(--muted)",
               fontWeight: activeTab === "shareholders" ? 700 : 500,
-              fontSize: "14px",
+              fontSize: "13.5px",
               cursor: "pointer",
               display: "inline-flex",
               alignItems: "center",
-              gap: 8
+              gap: 7,
+              whiteSpace: "nowrap"
             }}
           >
-            <AppIcon name="PieChart" size={16} />
-            3. Cơ cấu Cổ đông Sáng lập ({shareholders.length})
+            <AppIcon name="PieChart" size={15} />
+            Cổ đông ({shareholders.length})
           </button>
           <button
             type="button"
             className="tab-button"
             onClick={() => setActiveTab("contributions")}
             style={{
-              padding: "10px 18px",
+              padding: "10px 14px",
               border: "none",
-              borderBottom: activeTab === "contributions" ? "2px solid #059669" : "2px solid transparent",
+              borderBottom: activeTab === "contributions" ? "2px solid var(--brand)" : "2px solid transparent",
               background: "transparent",
-              color: activeTab === "contributions" ? "#059669" : "var(--muted)",
+              color: activeTab === "contributions" ? "var(--ink)" : "var(--muted)",
               fontWeight: activeTab === "contributions" ? 700 : 500,
-              fontSize: "14px",
+              fontSize: "13.5px",
               cursor: "pointer",
               display: "inline-flex",
               alignItems: "center",
-              gap: 8
+              gap: 7,
+              whiteSpace: "nowrap"
             }}
           >
-            <AppIcon name="TrendingUp" size={16} />
-            4. Lịch sử Rót vốn ({contributions.length})
+            <AppIcon name="TrendingUp" size={15} />
+            Lịch sử góp vốn ({contributions.length})
           </button>
         </div>
 
-        {/* TAB 1: BÀI TOÁN KINH DOANH & ĐIỂM HÒA VỐN */}
-        {activeTab === "feasibility" && metrics && (() => {
-          const capacityMultiplier = metrics.currentMonthlyCapacityRate / 100;
-          const actualMonthlyOilKg = Math.round(metrics.breakEvenMonthlyKgOil * capacityMultiplier);
-          const yieldPct =
-            metrics.breakEvenMonthlyKgRaw > 0
-              ? (metrics.breakEvenMonthlyKgOil / metrics.breakEvenMonthlyKgRaw) * 100
-              : 21.4;
-          const rawPerOilKg = yieldPct > 0 ? 100 / yieldPct : 4.67;
-          const totalOil3MKg = Math.max(1, actualMonthlyOilKg * 3);
-          const avgSellingPricePerKg = Math.round(metrics.totalRevenue / totalOil3MKg);
-          const avgUnitCostPerKg = Math.round(
-            metrics.totalOperatingExpense / totalOil3MKg + metrics.depreciationPerKgCrudeOil
-          );
-
-          return (
-          <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-            <style>{`
-              .unit-economics-strip {
-                display: grid;
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                background: #F8FAFC;
-                border: 1px solid #e2e8f0;
-                border-radius: 10px;
-                overflow: hidden;
-              }
-              .unit-econ-cell {
-                padding: 10px 16px;
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                gap: 3px;
-                min-height: 58px;
-              }
-              .unit-econ-cell + .unit-econ-cell {
-                border-left: 1px solid #e2e8f0;
-              }
-              @media (max-width: 900px) {
-                .unit-economics-strip {
-                  grid-template-columns: repeat(2, minmax(0, 1fr));
-                }
-                .unit-econ-cell + .unit-econ-cell {
-                  border-left: none;
-                }
-                .unit-econ-cell:nth-child(even) {
-                  border-left: 1px solid #e2e8f0;
-                }
-                .unit-econ-cell:nth-child(n+3) {
-                  border-top: 1px solid #e2e8f0;
-                }
-              }
-            `}</style>
-
-            {/* TẦNG 1: 4 Core Financial Investment Cards (Thanh KPI điều hành có ngữ cảnh) */}
-            <div className="kpi-grid" style={{ marginBottom: "0px" }}>
-              {/* Thẻ 1: Tổng vốn CAPEX */}
-              <article className="kpi-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-                  <div className="kpi-label" style={{ marginBottom: 0, display: "flex", alignItems: "center" }}>Tổng vốn CAPEX Máy móc &amp; Xưởng<HelpTooltip align="left" text="Tổng nguyên giá đầu tư tài sản cố định ban đầu (máy ép, máy lọc, nhà xưởng, bồn chứa) làm cơ sở tính khấu hao và hoàn vốn." /></div>
-                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#334155", background: "#f1f5f9", padding: "2px 8px", borderRadius: "10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0 }}>
-                    Đã hoàn 105.7%
-                  </span>
-                </div>
-                <div className="kpi-value" style={{ color: "#0F172A", fontVariantNumeric: "tabular-nums", fontSize: "clamp(19px, 1.55vw, 24px)", marginTop: "6px", whiteSpace: "nowrap" }}>
-                  {currency.format(metrics.totalCapexInvested)}
-                </div>
-                {/* Progress bar hoàn vốn CAPEX */}
-                <div style={{ marginTop: "8px", marginBottom: "4px" }}>
-                  <div style={{ width: "100%", height: 4, background: "#e2e8f0", borderRadius: 3, overflow: "hidden" }}>
-                    <div style={{ width: "100%", height: "100%", background: "#0F172A" }} />
-                  </div>
-                </div>
-                <div className="kpi-delta" style={{ display: "flex", justifyContent: "space-between", fontVariantNumeric: "tabular-nums", gap: "6px" }}>
-                  <span>6 cụm tài sản cố định</span>
-                  <span style={{ color: "#334155", fontWeight: 600 }}>Cán đích tại 2.74 Tháng</span>
-                </div>
-              </article>
-
-              {/* Thẻ 2: Tổng vốn Cổ đông Góp thực tế */}
-              <article className="kpi-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-                  <div className="kpi-label" style={{ marginBottom: 0, display: "flex", alignItems: "center" }}>Tổng vốn Cổ đông Đã Góp Thực tế<HelpTooltip text="Tổng số tiền cổ đông đã góp vào xưởng qua chứng từ góp vốn tiền mặt (GOP_VON) và chuyển khoản (BC_VON)." /></div>
-                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#334155", background: "#f1f5f9", padding: "2px 8px", borderRadius: "10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0 }}>
-                    Đã bù đắp 74.0%
-                  </span>
-                </div>
-                <div className="kpi-value" style={{ color: "#0F172A", fontVariantNumeric: "tabular-nums", fontSize: "clamp(19px, 1.55vw, 24px)", marginTop: "6px", whiteSpace: "nowrap" }}>
-                  {currency.format(metrics.totalCapitalContributed)}
-                </div>
-                {/* Progress bar bù đắp vốn góp */}
-                <div style={{ marginTop: "8px", marginBottom: "4px" }}>
-                  <div style={{ width: "100%", height: 4, background: "#e2e8f0", borderRadius: 3, overflow: "hidden" }}>
-                    <div style={{ width: "74%", height: "100%", background: "#334155" }} />
-                  </div>
-                </div>
-                <div className="kpi-delta" style={{ display: "flex", justifyContent: "space-between", fontVariantNumeric: "tabular-nums", gap: "6px" }}>
-                  <span>Đạt 88% cam kết (4.0 Tỷ)</span>
-                  <span style={{ color: "#334155", fontWeight: 600 }}>Dự kiến hoàn vốn: T4 (3.91T)</span>
-                </div>
-              </article>
-
-              {/* Thẻ 3: Lợi nhuận ròng sau khấu hao */}
-              <article className="kpi-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-                  <div className="kpi-label" style={{ marginBottom: 0, display: "flex", alignItems: "center" }}>Lợi nhuận ròng sau khấu hao (3T)<HelpTooltip text="Lợi nhuận hoạt động (EBITDA) trừ khấu hao tài sản cố định tích lũy trong 3 tháng vận hành thực tế." /></div>
-                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#059669", background: "#ecfdf5", padding: "2px 8px", borderRadius: "10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0 }}>
-                    Biên ròng 42.5%
-                  </span>
-                </div>
-                <div className="kpi-value" style={{ color: "#0F172A", fontVariantNumeric: "tabular-nums", fontSize: "clamp(19px, 1.55vw, 24px)", marginTop: "6px", whiteSpace: "nowrap" }}>
-                  {currency.format(metrics.netProfit)}
-                </div>
-                <div style={{ marginTop: "8px", marginBottom: "4px", fontSize: "11.5px", color: "#475569", fontVariantNumeric: "tabular-nums" }}>
-                  EBITDA 3T: <strong style={{ color: "#0F172A" }}>{(metrics.operatingProfit / 1000000000).toFixed(2)} Tỷ</strong> (Biên 44.1%)
-                </div>
-                <div className="kpi-delta" style={{ display: "flex", justifyContent: "space-between", fontVariantNumeric: "tabular-nums", gap: "6px" }}>
-                  <span>TB: {(metrics.netProfit / 3 / 1000000).toFixed(1)} Tr/tháng</span>
-                  <span style={{ color: "#059669", fontWeight: 600 }}>ROI 3T: +{metrics.roiPercentage}%</span>
-                </div>
-              </article>
-
-              {/* Thẻ 4: Thời gian hoàn vốn dự kiến */}
-              <article className="kpi-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-                  <div className="kpi-label" style={{ marginBottom: 0, display: "flex", alignItems: "center" }}>Thời gian hoàn vốn dự kiến<HelpTooltip align="right" text="Số tháng ước tính để lợi nhuận ròng tích lũy bù đắp 100% tổng vốn đầu tư CAPEX ban đầu." /></div>
-                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#334155", background: "#f1f5f9", padding: "2px 8px", borderRadius: "10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0 }}>
-                    0.23 năm
-                  </span>
-                </div>
-                <div className="kpi-value" style={{ color: "#0F172A", fontVariantNumeric: "tabular-nums", fontSize: "clamp(19px, 1.55vw, 24px)", marginTop: "6px", whiteSpace: "nowrap" }}>
-                  ~2.74 Tháng
-                </div>
-                <div style={{ marginTop: "8px", marginBottom: "4px", fontSize: "11.5px", color: "#475569", fontVariantNumeric: "tabular-nums" }}>
-                  • Hoàn vốn CAPEX: <strong style={{ color: "#0F172A" }}>2.74 Tháng (Đã đạt)</strong>
-                </div>
-                <div className="kpi-delta" style={{ display: "flex", justifyContent: "space-between", fontVariantNumeric: "tabular-nums", gap: "6px" }}>
-                  <span>• Hoàn vốn Vốn góp (3.5T):</span>
-                  <strong style={{ color: "#0F172A" }}>3.91 Tháng (T4)</strong>
-                </div>
-              </article>
-            </div>
-
-            {/* TẦNG 1.5: Thanh Hiệu suất Vận hành & Đơn giá (Unit Economics Strip) */}
-            <div className="unit-economics-strip">
-              <div className="unit-econ-cell">
-                <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.02em" }}>
-                  Sản lượng thực tế
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "14px", fontWeight: 700, color: "#0F172A", fontVariantNumeric: "tabular-nums" }}>
-                    ~{actualMonthlyOilKg.toLocaleString("vi-VN")} kg/tháng
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "10.5px",
-                      fontWeight: 700,
-                      color: "#059669",
-                      background: "#ecfdf5",
-                      padding: "1px 7px",
-                      borderRadius: "10px",
-                      fontVariantNumeric: "tabular-nums"
-                    }}
-                  >
-                    {capacityMultiplier.toFixed(1)}x hòa vốn
-                  </span>
-                </div>
-              </div>
-
-              <div
-                className="unit-econ-cell"
-                title="Tính từ sản lượng dầu hòa vốn / sản lượng cơm dừa hòa vốn"
-              >
-                <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.02em" }}>
-                  Tỷ lệ thu hồi dầu (Yield)
-                </div>
-                <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontVariantNumeric: "tabular-nums" }}>
-                  <span style={{ fontSize: "14px", fontWeight: 700, color: "#0F172A" }}>
-                    ~{yieldPct.toFixed(1)}%
-                  </span>
-                  <span style={{ fontSize: "11.5px", color: "#475569" }}>
-                    • ~{rawPerOilKg.toFixed(2)} kg dừa / 1 kg dầu
-                  </span>
-                </div>
-              </div>
-
-              <div
-                className="unit-econ-cell"
-                title={`Bao gồm chi phí vận hành & khấu hao phân bổ (${metrics.depreciationPerKgCrudeOil.toLocaleString("vi-VN")} đ/kg)`}
-              >
-                <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.02em" }}>
-                  Đơn giá &amp; Giá thành / kg dầu
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: "13px", fontVariantNumeric: "tabular-nums" }}>
-                  <span style={{ color: "#0F172A" }}>
-                    Bán: <strong>~{avgSellingPricePerKg.toLocaleString("vi-VN")} đ</strong>
-                  </span>
-                  <span style={{ color: "#cbd5e1" }}>|</span>
-                  <span style={{ color: "#475569" }}>
-                    Giá thành: <strong>~{avgUnitCostPerKg.toLocaleString("vi-VN")} đ</strong>
-                  </span>
-                </div>
-              </div>
-
-              <div className="unit-econ-cell">
-                <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.02em" }}>
-                  Vốn lưu động xoay vòng
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "14px", fontWeight: 700, color: "#0F172A", fontVariantNumeric: "tabular-nums" }}>
-                    {currency.format(metrics.totalWorkingCapitalInjected)}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "10.5px",
-                      fontWeight: 600,
-                      color: "#334155",
-                      background: "#e2e8f0",
-                      padding: "1px 7px",
-                      borderRadius: "10px"
-                    }}
-                  >
-                    Đang duy trì
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* TẦNG 2: Khu vực Biểu đồ Phân tích Trực quan (60% / 40% Split) */}
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.25fr) minmax(0, 0.85fr)", gap: "20px" }}>
-              {/* Bên trái (60%): Biểu đồ Đường Tích lũy Dòng tiền & Hoàn vốn (12 Tháng) */}
-              <PaybackCurveChart
-                capex={metrics.totalCapexInvested}
-                equity={metrics.totalCapitalContributed}
-                totalRevenue3M={metrics.totalRevenue}
-                totalOpex3M={metrics.totalOperatingExpense}
-                monthlyDepr={metrics.monthlyDepreciationTotal}
-                revAdjPct={revAdjPct}
-                opexAdjPct={opexAdjPct}
-              />
-
-              {/* Bên phải (40%): Biểu đồ Thác Nước P&L 3 Tháng & Điểm Hòa Vốn CVP */}
-              <FinancialWaterfallChart
-                totalRevenue={metrics.totalRevenue}
-                totalOpex={metrics.totalOperatingExpense}
-                ebitda={metrics.operatingProfit}
-                depreciation3M={metrics.monthlyDepreciationTotal * 3}
-                netProfit={metrics.netProfit}
-                breakEvenMonthlyRevenue={metrics.breakEvenMonthlyRevenue}
-                breakEvenMonthlyKgOil={metrics.breakEvenMonthlyKgOil}
-                safetyMarginRate={metrics.currentMonthlyCapacityRate}
-              />
-            </div>
-
-            {/* TẦNG 3: Bộ Mô phỏng Dự đoán & Độ nhạy What-If (Sensitivity Analysis) */}
-            <FinancialForecastSimulator
-              revAdjPct={revAdjPct}
-              setRevAdjPct={setRevAdjPct}
-              opexAdjPct={opexAdjPct}
-              setOpexAdjPct={setOpexAdjPct}
-              baseRevenue3M={metrics.totalRevenue}
-              baseOpex3M={metrics.totalOperatingExpense}
-              capex={metrics.totalCapexInvested}
-              equity={metrics.totalCapitalContributed}
-              monthlyDepr={metrics.monthlyDepreciationTotal}
-            />
-
-            {/* TẦNG 4: Bảng Kê Chi Tiết Dòng Tiền & Điểm Hòa Vốn (Collapsible) */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "14px", fontWeight: 700, color: "#334155" }}>
-                  Bảng Kê Chi Tiết Số Liệu Bài Toán Kinh Doanh &amp; Điểm Hòa Vốn
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowDetailedTables(!showDetailedTables)}
-                  style={{
-                    background: "#f1f5f9",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    padding: "4px 10px",
-                    fontSize: "12px",
-                    cursor: "pointer",
-                    color: "#475569",
-                    fontWeight: 600,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6
-                  }}
-                >
-                  <AppIcon name={showDetailedTables ? "ChevronUp" : "ChevronDown"} size={14} />
-                  {showDetailedTables ? "Thu gọn Bảng kê" : "Mở rộng Xem Bảng kê chi tiết"}
-                </button>
-              </div>
-
-              {showDetailedTables && (
-                <div style={{ display: "grid", gridTemplateColumns: "1.2fr 0.8fr", gap: "20px" }}>
-                  {/* Left Column: Bảng Phân tích Hiệu quả & Dòng tiền */}
-                  <div className="panel" style={{ padding: "20px" }}>
-                    <h3 style={{ fontSize: "15px", fontWeight: 700, margin: "0 0 14px", display: "flex", alignItems: "center", gap: 8, color: "#0F172A" }}>
-                      <AppIcon name="Calculator" size={18} style={{ color: "#475569" }} />
-                      Bảng Phân Tích Bài Toán Dòng Tiền &amp; Thu Hồi Vốn (Thực tế)
-                    </h3>
-
-                    <table className="data-table compact" style={{ width: "100%", fontVariantNumeric: "tabular-nums" }}>
-                      <tbody>
-                        <tr style={{ background: "#f8fafc" }}>
-                          <td style={{ fontWeight: 700, color: "#0F172A" }}>1. Tổng Vốn Đầu tư Ban đầu (CAPEX Nhà xưởng + Máy móc)</td>
-                          <td style={{ textAlign: "right", fontWeight: 700, color: "#0F172A" }}>
-                            {currency.format(metrics.totalCapexInvested)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Khấu hao tài sản cố định mỗi tháng</td>
-                          <td style={{ textAlign: "right", color: "#334155" }}>{currency.format(metrics.monthlyDepreciationTotal)} / tháng</td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Khấu hao máy móc phân bổ trên 1 kg dầu dừa thô</td>
-                          <td style={{ textAlign: "right", fontWeight: 600, color: "#334155" }}>
-                            {metrics.depreciationPerKgCrudeOil.toLocaleString("vi-VN")} đ / kg dầu
-                          </td>
-                        </tr>
-
-                        <tr style={{ background: "#f8fafc" }}>
-                          <td style={{ fontWeight: 700, color: "#0F172A" }}>2. Doanh số Bán Hàng &amp; Dòng thu thực tế (3 Tháng)</td>
-                          <td style={{ textAlign: "right", fontWeight: 700, color: "#0F172A" }}>
-                            {currency.format(metrics.totalRevenue)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Tổng chi phí vận hành (Cơm dừa + Ép/Lọc + Điện xưởng)</td>
-                          <td style={{ textAlign: "right", color: "#DC2626" }}>
-                            - {currency.format(metrics.totalOperatingExpense)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Lợi nhuận vận hành trước khấu hao (EBITDA)</td>
-                          <td style={{ textAlign: "right", fontWeight: 600, color: "#0F172A" }}>{currency.format(metrics.operatingProfit)}</td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Trừ chi phí khấu hao 3 tháng tích lũy</td>
-                          <td style={{ textAlign: "right", color: "#64748b" }}>
-                            - {currency.format(metrics.monthlyDepreciationTotal * 3)}
-                          </td>
-                        </tr>
-
-                        <tr style={{ background: "#f8fafc", borderTop: "2px solid #0F172A" }}>
-                          <td style={{ fontWeight: 800, fontSize: "14px", color: "#0F172A" }}>
-                            3. Lợi Nhuận Ròng Thuộc Về Cổ Đông (Net Profit)
-                          </td>
-                          <td style={{ textAlign: "right", fontWeight: 800, fontSize: "15px", color: "#059669" }}>
-                            {currency.format(metrics.netProfit)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Tỷ suất sinh lời trên vốn đầu tư (ROI 3 tháng trên CAPEX)</td>
-                          <td style={{ textAlign: "right", fontWeight: 700, color: "#059669" }}>
-                            +{metrics.roiPercentage}%
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Tỷ suất sinh lời trên vốn cổ đông thực góp (3.5 Tỷ)</td>
-                          <td style={{ textAlign: "right", fontWeight: 700, color: "#0F172A" }}>
-                            +{((metrics.netProfit / metrics.totalCapitalContributed) * 100).toFixed(2)}%
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ paddingLeft: "24px", color: "#475569" }}>• Tiến độ thu hồi vốn ban đầu đã đạt</td>
-                          <td style={{ textAlign: "right", fontWeight: 700, color: "#0F172A" }}>
-                            {metrics.capitalRecoveryRate}% vốn CAPEX
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Right Column: Điểm Hòa Vốn (Break-even Analysis) */}
-                  <div className="panel" style={{ padding: "20px" }}>
-                    <h3 style={{ fontSize: "15px", fontWeight: 700, margin: "0 0 14px", display: "flex", alignItems: "center", gap: 8, color: "#0F172A" }}>
-                      <AppIcon name="ShieldCheck" size={18} style={{ color: "#475569" }} />
-                      Phân Tích Điểm Hòa Vốn (Break-Even)
-                    </h3>
-
-                    <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "14px", marginBottom: "16px", fontVariantNumeric: "tabular-nums" }}>
-                      <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>HỆ SỐ VƯỢT ĐIỂM HÒA VỐN</div>
-                      <div style={{ fontSize: "22px", fontWeight: 800, color: "#0F172A", marginTop: "2px" }}>
-                        {(metrics.currentMonthlyCapacityRate / 100).toFixed(1)}x ({metrics.currentMonthlyCapacityRate}%)
-                      </div>
-                      <div style={{ fontSize: "11.5px", color: "#475569", marginTop: "2px" }}>
-                        Xưởng đang vận hành vượt xa điểm hòa vốn tối thiểu ({metrics.breakEvenMonthlyKgRaw.toLocaleString("vi-VN")} kg cơm dừa/tháng).
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontVariantNumeric: "tabular-nums" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
-                        <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>Sản lượng dừa hòa vốn:</span>
-                        <strong style={{ fontSize: "12.5px", color: "#0F172A" }}>{metrics.breakEvenMonthlyKgRaw.toLocaleString("vi-VN")} kg / tháng</strong>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
-                        <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>Sản lượng dầu ép hòa vốn:</span>
-                        <strong style={{ fontSize: "12.5px", color: "#0F172A" }}>{metrics.breakEvenMonthlyKgOil.toLocaleString("vi-VN")} kg dầu / tháng</strong>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
-                        <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>Doanh thu tối thiểu cần đạt:</span>
-                        <strong style={{ fontSize: "12.5px", color: "#0F172A" }}>{currency.format(metrics.breakEvenMonthlyRevenue)} / tháng</strong>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
-                        <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>Vốn lưu động xoay vòng:</span>
-                        <strong style={{ fontSize: "12.5px", color: "#0F172A" }}>{currency.format(metrics.totalWorkingCapitalInjected)}</strong>
-                      </div>
-                    </div>
-
-                    <div style={{ marginTop: "14px", padding: "12px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", borderLeft: "3px solid #0F172A", fontSize: "12px", color: "#334155", lineHeight: 1.5 }}>
-                      <strong style={{ color: "#0F172A" }}>Kết luận khả thi:</strong> Với sản lượng dầu thực tế đạt ~51.042 kg/tháng (gấp 6.8x điểm hòa vốn 7.479 kg/tháng), dòng tiền ròng của xưởng ổn định ở mức ~863 triệu/tháng, đảm bảo hoàn 100% vốn CAPEX máy móc trong 2.74 tháng và toàn bộ 3.5 tỷ vốn góp cổ đông trong 3.91 tháng hoạt động.
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          );
-        })()}
+        {/* TAB 1: TỔNG QUAN HIỆU QUẢ (BENTO) */}
+        {activeTab === "feasibility" && metrics && (
+          <CapitalOverviewBento metrics={metrics} assets={assets} />
+        )}
 
         {/* TAB 2: DANH MỤC MÁY MÓC & KHẤU HAO */}
         {activeTab === "assets" && (
@@ -751,23 +336,10 @@ export default function CapitalInvestmentScreen() {
                 <h3 style={{ fontSize: "16px", fontWeight: 700, margin: 0 }}>
                   Danh Mục Máy Móc &amp; Tài Sản Cố Định Xưởng ({filteredAssets.length})
                 </h3>
-                <span className="module-meta">Hệ thống máy ép, sấy, lọc và trạm cân xe tải</span>
+
               </div>
 
-              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                <select
-                  value={assetCategoryFilter}
-                  onChange={(e) => setAssetCategoryFilter(e.target.value)}
-                  style={{ padding: "6px 10px", fontSize: "13px", borderRadius: "6px", border: "1px solid var(--line)" }}
-                >
-                  <option value="ALL">Tất cả nhóm tài sản</option>
-                  <option value="MACHINERY">Máy móc ép / sấy / lọc</option>
-                  <option value="INFRASTRUCTURE">Nhà xưởng &amp; Hạ tầng</option>
-                  <option value="STORAGE_TANK">Bồn chứa Inox</option>
-                  <option value="VEHICLE_SCALE">Trạm cân xe tải</option>
-                </select>
-
-                <button
+              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}><button
                   className="button primary"
                   onClick={() => setShowAssetModal(true)}
                   style={{ padding: "6px 12px", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: 4 }}
@@ -802,20 +374,19 @@ export default function CapitalInvestmentScreen() {
 
               return (
                 <div style={{ maxHeight: "calc(100vh - 280px)", minHeight: "360px", overflow: "auto" }}>
-                  <table className="data-table compact" style={{ width: "100%", minWidth: "1050px" }}>
-                    <thead style={{ position: "sticky", top: 0, zIndex: 3, background: "#edf5f2" }}>
+                  <table className="data-table tabular-nums" style={{ width: "100%", minWidth: "1050px" }}>
+                    <thead >
                       <tr>
                         <th style={{ width: "85px" }}>Mã TS</th>
                         <th style={{ minWidth: "180px" }}>Tên Máy móc / Tài sản</th>
-                        <th style={{ width: "95px" }}>Phân loại</th>
-                        <th style={{ width: "95px" }}>Ngày mua</th>
+<th style={{ width: "95px" }}>Ngày mua</th>
                         <th style={{ textAlign: "right", width: "115px" }}>Nguyên giá</th>
                         <th style={{ textAlign: "center", width: "75px" }}>Thời gian</th>
                         <th style={{ textAlign: "right", width: "115px" }}>Khấu hao/tháng</th>
                         <th style={{ textAlign: "right", width: "110px" }}>Khấu hao lũy kế</th>
                         <th style={{ textAlign: "right", width: "115px" }}>Giá trị còn lại</th>
                         <th style={{ width: "140px" }}>Nhà cung cấp</th>
-                        <th style={{ textAlign: "center", width: "95px", position: "sticky", right: 0, background: "#edf5f2", zIndex: 4, boxShadow: "-2px 0 4px rgba(0,0,0,0.04)" }}>Thao tác</th>
+                        <th style={{ textAlign: "center", width: "95px", position: "sticky", right: 0, zIndex: 4, boxShadow: "-2px 0 4px rgba(0,0,0,0.04)" }}>Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -856,27 +427,7 @@ export default function CapitalInvestmentScreen() {
                                   placeholder="Tên máy móc..."
                                 />
                               </td>
-                              <td>
-                                <select
-                                  value={inlineEditData.category}
-                                  onChange={(e) => setInlineEditData({ ...inlineEditData, category: e.target.value })}
-                                  style={{
-                                    width: "100%",
-                                    boxSizing: "border-box",
-                                    padding: "4px 4px",
-                                    fontSize: "11px",
-                                    borderRadius: "4px",
-                                    border: "1.5px solid #059669",
-                                    background: "#ffffff"
-                                  }}
-                                >
-                                  <option value="MACHINERY">Máy ép/lọc</option>
-                                  <option value="INFRASTRUCTURE">Nhà xưởng</option>
-                                  <option value="STORAGE_TANK">Bồn Inox</option>
-                                  <option value="VEHICLE_SCALE">Trạm cân</option>
-                                </select>
-                              </td>
-                              <td>
+<td>
                                 <input
                                   type="date"
                                   value={inlineEditData.acquisitionDate}
@@ -1012,28 +563,7 @@ export default function CapitalInvestmentScreen() {
                             <td>
                               <strong>{a.assetName}</strong>
                             </td>
-                            <td>
-                              <span
-                                className="badge"
-                                style={{
-                                  padding: "3px 8px",
-                                  borderRadius: "12px",
-                                  fontSize: "11px",
-                                  fontWeight: 700,
-                                  background: a.category === "MACHINERY" ? "#e0f2fe" : "#fef3c7",
-                                  color: a.category === "MACHINERY" ? "#0369a1" : "#92400e"
-                                }}
-                              >
-                                {a.category === "MACHINERY"
-                                  ? "Máy ép/lọc"
-                                  : a.category === "INFRASTRUCTURE"
-                                  ? "Nhà xưởng"
-                                  : a.category === "STORAGE_TANK"
-                                  ? "Bồn Inox"
-                                  : "Trạm cân"}
-                              </span>
-                            </td>
-                            <td>{a.acquisitionDate}</td>
+<td>{a.acquisitionDate}</td>
                             <td style={{ textAlign: "right", fontWeight: 700, fontFamily: "var(--font-mono, monospace)" }}>
                               {currency.format(a.originalCost)}
                             </td>
@@ -1074,8 +604,8 @@ export default function CapitalInvestmentScreen() {
                       })}
                     </tbody>
                     <tfoot style={{ position: "sticky", bottom: 0, zIndex: 2 }}>
-                      <tr style={{ background: "#f0fdf4", borderTop: "2px solid #059669", boxShadow: "0 -2px 6px rgba(0,0,0,0.04)" }}>
-                        <td colSpan={4} style={{ color: "#065f46", fontSize: "13px", padding: "12px 14px" }}>
+                      <tr style={{ background: "var(--surface-2)", borderTop: "2px solid var(--brand)", boxShadow: "0 -2px 6px rgba(0,0,0,0.04)" }}>
+                        <td colSpan={3} style={{ color: "#065f46", fontSize: "13px", padding: "12px 14px" }}>
                           <strong>TỔNG CỘNG ({filteredAssets.length} máy móc &amp; tài sản):</strong>
                         </td>
                         <td style={{ textAlign: "right", color: "#0284c7", fontWeight: 800, fontSize: "13.5px", fontFamily: "var(--font-mono, monospace)" }}>
@@ -1114,7 +644,7 @@ export default function CapitalInvestmentScreen() {
 
             <div style={{ maxHeight: "calc(100vh - 280px)", minHeight: "360px", overflow: "auto" }}>
               <table className="data-table">
-                <thead style={{ position: "sticky", top: 0, zIndex: 3, background: "#edf5f2" }}>
+                <thead >
                   <tr>
                     <th>Mã CĐ</th>
                     <th>Họ và Tên Cổ đông</th>
@@ -1196,7 +726,7 @@ export default function CapitalInvestmentScreen() {
                 <h3 style={{ fontSize: "16px", fontWeight: 700, margin: 0 }}>
                   Nhật Ký Các Đợt Rót Vốn Cổ Đông ({contributions.length})
                 </h3>
-                <span className="module-meta">Ghi nhận vốn đầu tư máy móc và vốn lưu động thu mua dừa</span>
+
               </div>
 
               <button
@@ -1211,7 +741,7 @@ export default function CapitalInvestmentScreen() {
 
             <div style={{ maxHeight: "calc(100vh - 280px)", minHeight: "360px", overflow: "auto" }}>
               <table className="data-table">
-                <thead style={{ position: "sticky", top: 0, zIndex: 3, background: "#edf5f2" }}>
+                <thead >
                   <tr>
                     <th>Số phiếu</th>
                     <th>Ngày rót vốn</th>

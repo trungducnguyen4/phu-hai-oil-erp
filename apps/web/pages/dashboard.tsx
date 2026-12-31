@@ -5,6 +5,9 @@ import { AppShell } from "../components/app-shell";
 import { AppIcon } from "../components/icons";
 import { HelpTooltip } from "../components/help-tooltip";
 import { PeriodFilter, PeriodFilterValue, filterByPeriod } from "../components/period-filter";
+import { MonthlyTrendChartCard, MonthlyTrendPoint } from "../components/monthly-trend-chart-card";
+import { PriceHistoryChartCard, MonthlyPricePoint } from "../components/price-history-chart-card";
+import { DailyRevenueChartCard } from "../components/daily-revenue-chart-card";
 import { fetchApi } from "../lib/api";
 
 interface DashboardData {
@@ -187,6 +190,104 @@ export default function DashboardPage() {
       ? "Kỳ 6 Tháng (T6 - T11/2026)"
       : "Toàn bộ lịch sử";
 
+  // Build monthly time-series (Revenue vs Cost & Gross Profit) for Column + Line chart (Mục #1)
+  const monthlyMap = new Map<string, { revenue: number; cost: number }>();
+  for (const s of filteredSales) {
+    const d = new Date(s.voucherDate);
+    if (Number.isNaN(d.getTime())) continue;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const cur = monthlyMap.get(key) || { revenue: 0, cost: 0 };
+    cur.revenue += Number(s.totalAmount || 0);
+    monthlyMap.set(key, cur);
+  }
+  for (const p of filteredPurchasing) {
+    const d = new Date(p.voucherDate);
+    if (Number.isNaN(d.getTime())) continue;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const cur = monthlyMap.get(key) || { revenue: 0, cost: 0 };
+    cur.cost += Number(p.totalAmount || 0);
+    monthlyMap.set(key, cur);
+  }
+  const monthlyTrendPoints: MonthlyTrendPoint[] = Array.from(monthlyMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([monthKey, val]) => {
+      const [yyyy, mm] = monthKey.split("-");
+      return {
+        monthKey,
+        label: `T${Number(mm)}/${yyyy}`,
+        revenue: val.revenue,
+        cost: val.cost,
+        profit: val.revenue - val.cost
+      };
+    });
+
+  // Build monthly weighted-average price history (Copra buy + Oil & Meal sell)
+  const priceMap = new Map<
+    string,
+    {
+      copraAmt: number;
+      copraKg: number;
+      crudeAmt: number;
+      crudeKg: number;
+      filteredAmt: number;
+      filteredKg: number;
+      mealAmt: number;
+      mealKg: number;
+    }
+  >();
+  const ensurePriceBucket = (key: string) => {
+    let b = priceMap.get(key);
+    if (!b) {
+      b = { copraAmt: 0, copraKg: 0, crudeAmt: 0, crudeKg: 0, filteredAmt: 0, filteredKg: 0, mealAmt: 0, mealKg: 0 };
+      priceMap.set(key, b);
+    }
+    return b;
+  };
+  for (const p of filteredPurchasing) {
+    if (p.costCategory !== "RAW_MATERIAL") continue;
+    const d = new Date(p.voucherDate);
+    if (Number.isNaN(d.getTime())) continue;
+    const kg = Number(p.netWeightKg || 0);
+    const amt = Number(p.subtotal || p.totalAmount || 0);
+    if (kg <= 0 || amt <= 0) continue;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const b = ensurePriceBucket(key);
+    b.copraAmt += amt;
+    b.copraKg += kg;
+  }
+  for (const s of filteredSales) {
+    const d = new Date(s.voucherDate);
+    if (Number.isNaN(d.getTime())) continue;
+    const kg = Number(s.quantity || s.quantityKg || 0);
+    const amt = Number(s.subtotal || s.totalAmount || 0);
+    if (kg <= 0 || amt <= 0) continue;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const b = ensurePriceBucket(key);
+    if (s.productType === "CRUDE_OIL") {
+      b.crudeAmt += amt;
+      b.crudeKg += kg;
+    } else if (s.productType === "FILTERED_OIL") {
+      b.filteredAmt += amt;
+      b.filteredKg += kg;
+    } else if (isMealType(s.productType)) {
+      b.mealAmt += amt;
+      b.mealKg += kg;
+    }
+  }
+  const monthlyPricePoints: MonthlyPricePoint[] = Array.from(priceMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([monthKey, b]) => {
+      const [yyyy, mm] = monthKey.split("-");
+      return {
+        monthKey,
+        label: `T${Number(mm)}/${yyyy}`,
+        copraBuyAvg: b.copraKg > 0 ? b.copraAmt / b.copraKg : null,
+        crudeOilSellAvg: b.crudeKg > 0 ? b.crudeAmt / b.crudeKg : null,
+        filteredOilSellAvg: b.filteredKg > 0 ? b.filteredAmt / b.filteredKg : null,
+        mealSellAvg: b.mealKg > 0 ? b.mealAmt / b.mealKg : null
+      };
+    });
+
   return (
     <AppShell activeModule="dashboard">
       <Head>
@@ -350,6 +451,26 @@ export default function DashboardPage() {
             </div>
           </article>
         </div>
+
+        {/* 3-COLUMN COMPACT CHARTS ROW (33.33% each): Revenue/Cost + Oil Prices + Copra/Meal Prices */}
+        {!loading && (monthlyTrendPoints.length > 0 || monthlyPricePoints.length > 0) && (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
+              gap: 16,
+              marginTop: 16,
+              alignItems: "stretch"
+            }}
+          >
+            {monthlyTrendPoints.length > 0 && <MonthlyTrendChartCard points={monthlyTrendPoints} />}
+            {monthlyPricePoints.length > 0 && <PriceHistoryChartCard points={monthlyPricePoints} mode="OIL" />}
+            {monthlyPricePoints.length > 0 && <PriceHistoryChartCard points={monthlyPricePoints} mode="COPRA_MEAL" />}
+          </div>
+        )}
+
+        {/* DAILY REVENUE BAR CHART */}
+        <DailyRevenueChartCard sales={rawData.sales} />
 
         {/* 3 INSIGHT PANELS GRID */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 16, marginTop: 16 }}>
@@ -593,22 +714,35 @@ export default function DashboardPage() {
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
-                        padding: "8px 10px",
+                        gap: 10,
+                        padding: "9px 12px",
                         borderRadius: "8px",
                         background: isChampion ? "#ecfdf5" : "#f8fafc",
                         border: isChampion ? "1px solid #a7f3d0" : "1px solid #e2e8f0"
                       }}
                     >
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: 13, color: isChampion ? "#065f46" : "#1e293b", display: "flex", alignItems: "center", gap: 5 }}>
-                          {isChampion && <AppIcon name="Medal" size={14} style={{ color: "#059669" }} />}
-                          #{idx + 1} {sup.supplierName}
-                        </div>
-                        <div className="tabular-nums" style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
-                          {sup.batchCount} mẻ | {formatViNumber(sup.totalRawKg / 1000, 1)} Tấn cơm dừa
-                        </div>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          fontSize: 13,
+                          color: isChampion ? "#065f46" : "#1e293b",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          minWidth: 0
+                        }}
+                      >
+                        <span className="tabular-nums" style={{ color: isChampion ? "#059669" : "#64748b", fontWeight: 700 }}>
+                          {idx + 1}.
+                        </span>
+                        <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {sup.supplierName}
+                        </span>
                       </div>
-                      <div style={{ textAlign: "right" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                        <span className="tabular-nums" style={{ fontSize: 11.5, color: "var(--muted)", whiteSpace: "nowrap" }}>
+                          {sup.batchCount} mẻ | {formatViNumber(sup.totalRawKg / 1000, 1)} Tấn
+                        </span>
                         <span
                           className="tabular-nums"
                           style={{

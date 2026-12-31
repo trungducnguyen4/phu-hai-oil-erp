@@ -377,10 +377,16 @@ export default function CashHubScreen() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <Link className="button" href="/modules/cash/reconciliation" style={{ fontSize: 13 }}>
+            <button
+              type="button"
+              className="button"
+              disabled
+              title="Tính năng đang tạm khóa để hoàn thiện"
+              style={{ fontSize: 13, opacity: 0.5, cursor: "not-allowed", pointerEvents: "none" }}
+            >
               <AppIcon name="ArrowLeftRight" size={15} />
               Đối chiếu sao kê NH
-            </Link>
+            </button>
             <PeriodFilter
               value={period}
               onChange={(val) => {
@@ -882,22 +888,7 @@ export default function CashHubScreen() {
                     return (
                       <tr key={v.id}>
                         <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <span
-                              style={{
-                                display: "inline-block",
-                                padding: "2px 7px",
-                                borderRadius: 6,
-                                fontSize: 11,
-                                fontWeight: 700,
-                                background: isCashIn ? "#ecfdf5" : "#fef2f2",
-                                color: isCashIn ? "#065f46" : "#991b1b"
-                              }}
-                            >
-                              {v.voucherType}
-                            </span>
-                            <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13 }}>{v.voucherNo}</span>
-                          </div>
+                          <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13 }}>{v.voucherNo}</div>
                           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{v.voucherDate}</div>
                         </td>
 

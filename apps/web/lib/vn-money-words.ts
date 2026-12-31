@@ -56,5 +56,5 @@ export function numberToVietnameseWords(rawAmount: number): string {
 
   const joined = parts.join(" ").replace(/\s+/g, " ").trim();
   const sentence = joined.charAt(0).toUpperCase() + joined.slice(1);
-  return `${isNegative ? "Âm " : ""}${sentence} đồng chẵn`;
+  return `${isNegative ? "Âm " : ""}${sentence} đồng`;
 }

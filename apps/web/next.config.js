@@ -2,6 +2,11 @@ const path = require("path");
 
 module.exports = {
   devIndicators: false,
+  output: "export",
+  trailingSlash: true,
+  images: {
+    unoptimized: true
+  },
   webpack(config, { defaultLoaders }) {
     config.resolve.alias["@domain"] = path.resolve(__dirname, "../../packages/domain/src");
     config.module.rules.push({

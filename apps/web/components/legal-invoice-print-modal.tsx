@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { AppIcon } from "./icons";
 import { numberToVietnameseWords } from "../lib/vn-money-words";
+import { useGeneralSettings } from "../lib/org-settings";
 
 export interface LegalPrintDocumentData {
   mode: "VAT_INVOICE_OUT" | "VAT_INVOICE_IN" | "PURCHASE_SLIP_01_TNDN" | "SALES_RECEIPT";
@@ -48,6 +49,24 @@ function formatVnDate(iso: string) {
   return `Ngày ${parts[2]} tháng ${parts[1]} năm ${parts[0]}`;
 }
 
+function formatStatutoryInvoiceNo(voucherNo: string): string {
+  const raw = (voucherNo || "").trim();
+  const match = raw.match(/(\d+)\s*$/);
+  if (match && match[1]) {
+    return match[1].slice(-8).padStart(8, "0");
+  }
+  return raw;
+}
+
+function formatCombinedInvoiceSymbol(template: string, series: string): string {
+  const t = (template || "1").trim();
+  const s = (series || "C26TPH").trim().toUpperCase();
+  if (/^[1-6][CK]\d{2}[A-Z]{3}$/.test(s)) {
+    return s;
+  }
+  return `${t}${s}`;
+}
+
 export function LegalInvoicePrintModal({
   data,
   onClose
@@ -56,8 +75,22 @@ export function LegalInvoicePrintModal({
   onClose: () => void;
 }) {
   const printContentRef = useRef<HTMLDivElement>(null);
+  const settings = useGeneralSettings();
 
   if (!data) return null;
+
+  const org = {
+    name: settings.companyName,
+    shortBrand: settings.shortBrandName,
+    taxCode: settings.taxCode,
+    address: settings.address,
+    workshopAddress: settings.workshopAddress,
+    bankAccount: settings.bankAccount,
+    phone: settings.phone,
+    directorName: settings.directorName,
+    purchasingOfficerName: settings.purchasingOfficerName,
+    defaultSeries: settings.defaultInvoiceSeries
+  };
 
   const is01Tndn = data.mode === "PURCHASE_SLIP_01_TNDN";
   const isSales = data.mode === "VAT_INVOICE_OUT" || data.mode === "SALES_RECEIPT";
@@ -154,7 +187,7 @@ export function LegalInvoicePrintModal({
   };
 
   const seller = isSales
-    ? ORG_INFO
+    ? org
     : {
         name: data.counterpartyName,
         taxCode: data.counterpartyTaxCode || "—",
@@ -171,10 +204,10 @@ export function LegalInvoicePrintModal({
         address: data.counterpartyAddress || "Chưa cập nhật địa chỉ"
       }
     : {
-        name: ORG_INFO.name,
-        taxCode: ORG_INFO.taxCode,
+        name: org.name,
+        taxCode: org.taxCode,
         idNo: undefined,
-        address: ORG_INFO.address
+        address: org.address
       };
 
   const moneyWords = numberToVietnameseWords(data.totalAmount);
@@ -285,19 +318,19 @@ export function LegalInvoicePrintModal({
 
               <div style={{ marginBottom: 12, fontSize: "11pt", lineHeight: 1.55 }}>
                 <div>
-                  <strong>- Tên doanh nghiệp:</strong> {ORG_INFO.name}
+                  <strong>- Tên doanh nghiệp:</strong> {org.name}
                 </div>
                 <div>
-                  <strong>- Mã số thuế:</strong> {ORG_INFO.taxCode}
+                  <strong>- Mã số thuế:</strong> {org.taxCode}
                 </div>
                 <div>
-                  <strong>- Địa chỉ:</strong> {ORG_INFO.address}
+                  <strong>- Địa chỉ:</strong> {org.address}
                 </div>
                 <div>
-                  <strong>- Địa chỉ nơi tổ chức thu mua:</strong> Xưởng ép dầu dừa Chợ Lách, Bến Tre
+                  <strong>- Địa chỉ nơi tổ chức thu mua:</strong> {org.workshopAddress}
                 </div>
                 <div>
-                  <strong>- Người phụ trách thu mua:</strong> Phụ trách thu mua xưởng
+                  <strong>- Người phụ trách thu mua:</strong> {org.purchasingOfficerName}
                   {"  •  "}
                   <strong>Hình thức thanh toán:</strong> {data.paymentMethodLabel || "TM"}
                   {data.vehiclePlate ? `  •  Biển số xe: ${data.vehiclePlate}` : ""}
@@ -383,14 +416,14 @@ export function LegalInvoicePrintModal({
                   <div style={{ fontWeight: 700 }}>Người lập bảng kê</div>
                   <div style={{ fontSize: "10pt", fontStyle: "italic" }}>(Ký, ghi rõ họ tên)</div>
                   <div style={{ height: 52 }} />
-                  <div>Phụ trách thu mua</div>
+                  <div>{org.purchasingOfficerName}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "10pt", fontStyle: "italic" }}>{formatVnDate(data.voucherDate)}</div>
                   <div style={{ fontWeight: 700 }}>Giám đốc doanh nghiệp</div>
                   <div style={{ fontSize: "10pt", fontStyle: "italic" }}>(Ký tên, đóng dấu)</div>
                   <div style={{ height: 52 }} />
-                  <div>Nguyễn Văn Đạt</div>
+                  <div>{org.directorName}</div>
                 </div>
               </div>
 
@@ -419,9 +452,9 @@ export function LegalInvoicePrintModal({
               >
                 <div style={{ fontSize: "10pt", lineHeight: 1.35 }}>
                   <div style={{ fontWeight: 700, fontSize: "11.5pt", textTransform: "uppercase" }}>
-                    PHÚ HẢI OIL
+                    {org.shortBrand}
                   </div>
-                  <div>MST: {ORG_INFO.taxCode}</div>
+                  <div>MST: {org.taxCode}</div>
                 </div>
                 <div style={{ textAlign: "center" }}>
                   <div
@@ -441,21 +474,41 @@ export function LegalInvoicePrintModal({
                   <div style={{ marginTop: 3, fontSize: "10.5pt", fontStyle: "italic" }}>
                     {formatVnDate(data.voucherDate)}
                   </div>
-                  {data.taxAuthorityCode && (
+                  {data.taxAuthorityCode ? (
                     <div style={{ fontSize: "10pt", marginTop: 2 }}>
                       Mã của cơ quan thuế: <strong>{data.taxAuthorityCode}</strong>
                     </div>
+                  ) : (
+                    <div
+                      style={{
+                        fontSize: "9pt",
+                        fontWeight: 700,
+                        color: "#b45309",
+                        marginTop: 4,
+                        padding: "2px 8px",
+                        border: "1px dashed #d97706",
+                        display: "inline-block"
+                      }}
+                    >
+                      BẢN NHÁP NỘI BỘ — CHƯA KẾT NỐI CỔNG THUẾ (TVAN)
+                    </div>
                   )}
                 </div>
-                <div style={{ fontSize: "10.5pt", lineHeight: 1.45, paddingLeft: 8 }}>
+                <div style={{ fontSize: "10.5pt", lineHeight: 1.5, paddingLeft: 8 }}>
                   <div>
-                    Ký hiệu mẫu số: <strong>{data.invoiceTemplate || (data.mode === "SALES_RECEIPT" ? "2" : "1")}</strong>
+                    Ký hiệu:{" "}
+                    <strong>
+                      {formatCombinedInvoiceSymbol(
+                        data.invoiceTemplate || (data.mode === "SALES_RECEIPT" ? "2" : "1"),
+                        data.invoiceSeries || org.defaultSeries || "C26TPH"
+                      )}
+                    </strong>
                   </div>
                   <div>
-                    Ký hiệu: <strong>{data.invoiceSeries || "C26TNV"}</strong>
-                  </div>
-                  <div>
-                    Số: <strong style={{ color: "#b91c1c", fontSize: "12pt" }}>{data.voucherNo}</strong>
+                    Số:{" "}
+                    <strong style={{ color: "#b91c1c", fontSize: "12pt", letterSpacing: "0.04em" }}>
+                      {formatStatutoryInvoiceNo(data.voucherNo)}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -481,7 +534,12 @@ export function LegalInvoicePrintModal({
               {/* Buyer Info (NĐ 70/2025 includes Số định danh cá nhân / CCCD) */}
               <div style={{ paddingBottom: 8, borderBottom: "1px solid #000000", marginBottom: 10, fontSize: "10.5pt", lineHeight: 1.5 }}>
                 <div>
-                  Tên đơn vị / Họ tên người mua hàng: <strong>{buyer.name}</strong>
+                  Họ tên người mua hàng:{" "}
+                  <strong>{!buyer.taxCode ? buyer.name : "............................................................"}</strong>
+                </div>
+                <div>
+                  Tên đơn vị:{" "}
+                  <strong>{buyer.taxCode ? buyer.name : ".........................................................................."}</strong>
                 </div>
                 <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
                   <span>
@@ -581,23 +639,42 @@ export function LegalInvoicePrintModal({
                 <div>
                   <div style={{ fontWeight: 700 }}>Người bán hàng</div>
                   <div style={{ fontSize: "10pt", fontStyle: "italic" }}>(Chữ ký điện tử, chữ ký số)</div>
-                  <div
-                    style={{
-                      margin: "8px auto 0",
-                      maxWidth: 270,
-                      border: "1.5px solid #b91c1c",
-                      background: "#ffffff",
-                      color: "#b91c1c",
-                      padding: "6px 10px",
-                      fontSize: "9.5pt",
-                      textAlign: "left",
-                      lineHeight: 1.35
-                    }}
-                  >
-                    <div style={{ fontWeight: 700 }}>Signature Valid</div>
-                    <div>Ký bởi: <strong>{seller.name}</strong></div>
-                    <div>Ký ngày: {data.voucherDate}</div>
-                  </div>
+                  {data.taxAuthorityCode ? (
+                    <div
+                      style={{
+                        margin: "8px auto 0",
+                        maxWidth: 270,
+                        border: "1.5px solid #b91c1c",
+                        background: "#ffffff",
+                        color: "#b91c1c",
+                        padding: "6px 10px",
+                        fontSize: "9.5pt",
+                        textAlign: "left",
+                        lineHeight: 1.35
+                      }}
+                    >
+                      <div style={{ fontWeight: 700 }}>Signature Valid</div>
+                      <div>Ký bởi: <strong>{seller.name}</strong></div>
+                      <div>Ký ngày: {data.voucherDate}</div>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        margin: "8px auto 0",
+                        maxWidth: 280,
+                        border: "1px dashed #b45309",
+                        background: "#fffbeb",
+                        color: "#92400e",
+                        padding: "6px 10px",
+                        fontSize: "9pt",
+                        textAlign: "left",
+                        lineHeight: 1.35
+                      }}
+                    >
+                      <div style={{ fontWeight: 700 }}>Chưa ký số / Chưa cấp Mã CQT</div>
+                      <div>Cần phát hành qua nhà cung cấp HĐĐT (MISA / Viettel / VNPT) để có giá trị pháp lý.</div>
+                    </div>
+                  )}
                 </div>
               </div>
 

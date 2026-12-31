@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import type { CostCategory, DocType, ProcessStage, AllocationMode, PurchasingInvoiceItem, PurchasingAttachmentItem, TraderSupplierItem, TraderType } from "@domain/types";
 import { AppShell } from "../components/app-shell";
 import { AppIcon } from "../components/icons";
+import { MoneyInput } from "../components/money-input";
+import { ActivityTimeline } from "../components/activity-timeline";
 import { HelpTooltip } from "../components/help-tooltip";
-import { fetchApi, postApi } from "../lib/api";
+import { API_BASE_URL, fetchApi, postApi } from "../lib/api";
 import { Pagination } from "../components/pagination";
 import { PeriodFilter, PeriodFilterValue, filterByPeriod } from "../components/period-filter";
 import { LegalInvoicePrintModal, type LegalPrintDocumentData } from "../components/legal-invoice-print-modal";
 import { numberToVietnameseWords } from "../lib/vn-money-words";
+import { formatVnLicensePlate } from "../lib/vn-plate";
+import { buildSampleVnEInvoiceXml, parseVnEInvoiceXml } from "../lib/vn-einvoice-xml";
+import { useGeneralSettings } from "../lib/org-settings";
 
 const currency = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -79,11 +84,32 @@ const INITIAL_FORM: FormState = {
 };
 
 export default function PurchasingScreen() {
+  const orgSettings = useGeneralSettings();
   const [invoices, setInvoices] = useState<PurchasingInvoiceItem[]>([]);
   const [taxLookupLoading, setTaxLookupLoading] = useState(false);
   const [taxLookupError, setTaxLookupError] = useState<string | null>(null);
   const [taxLookupSuccess, setTaxLookupSuccess] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
+
+  useEffect(() => {
+    setForm((prev) => {
+      if (prev.costCategory !== "RAW_MATERIAL") return prev;
+      const weight = Number(prev.netWeightKg) || 0;
+      const price = orgSettings.defaultCopraUnitPrice || 4200;
+      const fee = orgSettings.defaultHandlingFeeVnd ?? 1000000;
+      const sub = Math.round(weight * price);
+      const vatPct = Number(prev.vatRate) || 0;
+      const vat = Math.round((sub * vatPct) / 100);
+      return {
+        ...prev,
+        unitPrice: String(price),
+        handlingFee: String(fee),
+        subtotal: String(sub),
+        vatAmount: String(vat),
+        totalAmount: String(sub + vat + fee)
+      };
+    });
+  }, [orgSettings.defaultCopraUnitPrice, orgSettings.defaultHandlingFeeVnd]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -103,6 +129,7 @@ export default function PurchasingScreen() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [fileUploadError, setFileUploadError] = useState<string | null>(null);
+  const [xmlAutoFillNotice, setXmlAutoFillNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Detail & Preview Modals
@@ -228,7 +255,7 @@ export default function PurchasingScreen() {
       setTaxLookupError(null);
       setTaxLookupSuccess(null);
 
-      const res = await fetch(`http://localhost:4000/api/tax-lookup/${rawCode}`);
+      const res = await fetch(`${API_BASE_URL}/tax-lookup/${rawCode}`);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.message || "Không tìm thấy thông tin mã số thuế này.");
@@ -412,6 +439,51 @@ export default function PurchasingScreen() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+
+    // Automation #1: Tự động đọc file XML Hóa đơn điện tử (chuẩn Tổng cục Thuế) & điền form
+    const xmlFile = incoming.find((f) => f.name.toLowerCase().endsWith(".xml"));
+    if (xmlFile) {
+      void xmlFile.text().then((xmlText) => {
+        try {
+          const parsed = parseVnEInvoiceXml(xmlText);
+          setForm((prev) => ({
+            ...prev,
+            docType: "VAT_INVOICE",
+            voucherNo: parsed.voucherNo,
+            voucherDate: parsed.voucherDate,
+            invoiceTemplate: parsed.invoiceTemplate,
+            invoiceSeries: parsed.invoiceSeries,
+            taxAuthorityCode: parsed.taxAuthorityCode,
+            paymentMethodLabel: parsed.paymentMethodLabel,
+            supplierName: parsed.supplierName || prev.supplierName,
+            taxCode: parsed.taxCode,
+            counterpartyAddress: parsed.counterpartyAddress,
+            costCategory: parsed.suggestedCostCategory,
+            processStage: parsed.suggestedProcessStage || prev.processStage,
+            allocationMode: parsed.suggestedCostCategory === "OVERHEAD" ? "PERIOD" : "BATCH",
+            subtotal: String(parsed.subtotal),
+            vatRate: String(parsed.vatRate),
+            vatRateLabel: parsed.vatRateLabel,
+            vatAmount: String(parsed.vatAmount),
+            totalAmount: String(parsed.totalAmount),
+            description: parsed.description
+          }));
+          setXmlAutoFillNotice(
+            `Đã tự động đọc XML HĐĐT số ${parsed.voucherNo} (${parsed.supplierName} • ${parsed.totalAmount.toLocaleString("vi-VN")} ₫) và phân loại chi phí.`
+          );
+        } catch (err: any) {
+          setFileUploadError(err?.message || "Không thể đọc nội dung tệp XML.");
+        }
+      });
+    }
+  }
+
+  function handleLoadSampleXml() {
+    const sampleXml = buildSampleVnEInvoiceXml();
+    const sampleFile = new File([sampleXml], `HDDT_DienLucBenTre_${Date.now().toString().slice(-4)}.xml`, {
+      type: "application/xml"
+    });
+    handleAddFiles([sampleFile]);
   }
 
   function handleRemoveSelectedFile(index: number) {
@@ -462,7 +534,7 @@ export default function PurchasingScreen() {
       setDrawerUploading(true);
       const fd = new FormData();
       for (const f of files) fd.append("files", f);
-      const res = await fetch(`http://localhost:4000/api/purchasing/invoices/${detailInvoice.id}/attachments`, {
+      const res = await fetch(`${API_BASE_URL}/purchasing/invoices/${detailInvoice.id}/attachments`, {
         method: "POST",
         body: fd
       });
@@ -490,7 +562,7 @@ export default function PurchasingScreen() {
     if (!detailInvoice) return;
     try {
       setDrawerSaving(true);
-      const res = await fetch(`http://localhost:4000/api/purchasing/invoices/${detailInvoice.id}`, {
+      const res = await fetch(`${API_BASE_URL}/purchasing/invoices/${detailInvoice.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -537,7 +609,7 @@ export default function PurchasingScreen() {
       return;
     }
     try {
-      const res = await fetch(`http://localhost:4000/api/purchasing/invoices/${inv.id}`, {
+      const res = await fetch(`${API_BASE_URL}/purchasing/invoices/${inv.id}`, {
         method: "DELETE"
       });
       if (!res.ok) {
@@ -735,24 +807,46 @@ export default function PurchasingScreen() {
             </div>
           </div>
 
-          <button
-            type="button"
-            className="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              fileInputRef.current?.click();
-            }}
-            style={{
-              padding: "6px 12px",
-              fontSize: "12px",
-              fontWeight: 600,
-              background: "#ffffff",
-              border: "1px solid #cbd5e1",
-              color: "#0f172a"
-            }}
-          >
-            Chọn tệp ({selectedFiles.length}/3)
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLoadSampleXml();
+              }}
+              style={{
+                padding: "6px 12px",
+                fontSize: "12px",
+                fontWeight: 600,
+                background: "var(--surface-2)",
+                border: "1px solid var(--line)",
+                color: "var(--brand-strong)"
+              }}
+              title="Tạo & nạp thử 1 file XML hóa đơn điện tử chuẩn NĐ 70/2025 để tự động điền form"
+            >
+              <AppIcon name="Sparkles" size={13} />
+              Thử đọc XML mẫu
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
+              style={{
+                padding: "6px 12px",
+                fontSize: "12px",
+                fontWeight: 600,
+                background: "#ffffff",
+                border: "1px solid #cbd5e1",
+                color: "#0f172a"
+              }}
+            >
+              Chọn tệp ({selectedFiles.length}/3)
+            </button>
+          </div>
 
           <input
             ref={fileInputRef}
@@ -763,6 +857,16 @@ export default function PurchasingScreen() {
             style={{ display: "none" }}
           />
         </div>
+
+        {xmlAutoFillNotice && (
+          <div style={{ marginTop: "6px", padding: "8px 10px", borderRadius: "6px", background: "#ecfdf5", border: "1px solid #a7f3d0", fontSize: "12px", color: "#065f46", fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <AppIcon name="CheckCircle2" size={14} />
+              {xmlAutoFillNotice}
+            </span>
+            <button type="button" onClick={() => setXmlAutoFillNotice(null)} style={{ background: "none", border: "none", cursor: "pointer", fontWeight: 700, color: "#065f46" }}>×</button>
+          </div>
+        )}
 
         {fileUploadError && (
           <div style={{ marginTop: "6px", fontSize: "12px", color: "#dc2626", fontWeight: 600, display: "flex", alignItems: "center", gap: 4 }}>
@@ -904,7 +1008,7 @@ export default function PurchasingScreen() {
         fd.append("docType", form.docType);
         fd.append("costCategory", form.costCategory);
 
-        const uploadRes = await fetch("http://localhost:4000/api/purchasing/upload", {
+        const uploadRes = await fetch(`${API_BASE_URL}/purchasing/upload`, {
           method: "POST",
           body: fd
         });
@@ -1490,13 +1594,11 @@ export default function PurchasingScreen() {
                     <label style={{ color: "#065f46", fontWeight: 800 }}>
                       SỐ TIỀN CHI PHÁT SINH (VNĐ) *
                     </label>
-                    <input
-                      type="number"
+                    <MoneyInput
                       required
-                      min="1000"
                       value={form.totalAmount}
-                      onChange={(e) => handleFormChange({ totalAmount: e.target.value, subtotal: e.target.value })}
-                      placeholder="1500000"
+                      onValueChange={(val) => handleFormChange({ totalAmount: String(val), subtotal: String(val) })}
+                      placeholder="1.500.000"
                       style={{ background: "#ecfdf5", color: "#065f46", fontWeight: 800, fontSize: "16px" }}
                     />
                   </div>
@@ -1508,7 +1610,7 @@ export default function PurchasingScreen() {
               {/* SPECIFIC FIELDS FOR CHI PHÍ VẬN HÀNH */}
               {form.costCategory === "PROCESSING" && (
                 <>
-                  <div className="form-field span-4">
+                  <div className="form-field span-8">
                     <label>Hạng mục vận hành xưởng *</label>
                     <select
                       value={form.processStage}
@@ -1520,30 +1622,17 @@ export default function PurchasingScreen() {
                     </select>
                   </div>
 
-                  <div className="form-field span-4">
-                    <label>Chế độ phân bổ *</label>
-                    <select
-                      value={form.allocationMode}
-                      onChange={(e) => handleFormChange({ allocationMode: e.target.value as AllocationMode })}
-                    >
-                      <option value="PERIOD">Kỳ/Tháng (Phân bổ theo sản lượng dầu)</option>
-                      <option value="BATCH">Mẻ/Lô ép (Gắn trực tiếp mẻ)</option>
-                    </select>
-                  </div>
-
                   {form.docType === "PURCHASE_SLIP" ? (
                     <>
                       <div className="form-field span-6">
                         <label style={{ color: "#0f766e", fontWeight: 800 }}>
                           SỐ TIỀN CHI PHÍ VẬN HÀNH (VNĐ) *
                         </label>
-                        <input
-                          type="number"
+                        <MoneyInput
                           required
-                          min="1000"
                           value={form.totalAmount}
-                          onChange={(e) => handleFormChange({ totalAmount: e.target.value, subtotal: e.target.value })}
-                          placeholder="18500000"
+                          onValueChange={(val) => handleFormChange({ totalAmount: String(val), subtotal: String(val) })}
+                          placeholder="18.500.000"
                           style={{ background: "#f0fdf4", color: "#0f766e", fontWeight: 800, fontSize: "16px" }}
                         />
                       </div>
@@ -1562,12 +1651,11 @@ export default function PurchasingScreen() {
                     <>
                       <div className="form-field span-4">
                         <label>Tiền trước thuế (VNĐ) *</label>
-                        <input
-                          type="number"
+                        <MoneyInput
                           required
                           value={form.subtotal}
-                          onChange={(e) => handleFormChange({ subtotal: e.target.value })}
-                          placeholder="10000000"
+                          onValueChange={(val) => handleFormChange({ subtotal: String(val) })}
+                          placeholder="10.000.000"
                         />
                       </div>
 
@@ -1623,28 +1711,19 @@ export default function PurchasingScreen() {
               {/* SPECIFIC FIELDS FOR NGUYÊN LIỆU TRỰC TIẾP (CƠM DỪA) */}
               {form.costCategory === "RAW_MATERIAL" && (
                 <>
-                  <div className="form-field span-3">
-                    <label>Chế độ phân bổ *</label>
-                    <select
-                      value={form.allocationMode}
-                      onChange={(e) => handleFormChange({ allocationMode: e.target.value as AllocationMode })}
-                    >
-                      <option value="BATCH">Mẻ/Lô ép (Gắn trực tiếp mẻ)</option>
-                      <option value="PERIOD">Kỳ/Tháng (Phân bổ theo sản lượng dầu)</option>
-                    </select>
-                  </div>
-
-                  <div className="form-field span-3">
+                  <div className="form-field span-4">
                     <label>Biển số xe cân</label>
                     <input
                       type="text"
+                      spellCheck={false}
+                      autoCapitalize="characters"
                       value={form.vehiclePlate}
-                      onChange={(e) => handleFormChange({ vehiclePlate: e.target.value })}
-                      placeholder="71C-123.45"
+                      onChange={(e) => handleFormChange({ vehiclePlate: formatVnLicensePlate(e.target.value) })}
+                      placeholder="VD: 59G2-137.76 hoặc 71C-123.45"
                     />
                   </div>
 
-                  <div className="form-field span-3">
+                  <div className="form-field span-5">
                     <label>Khối lượng cơm dừa (kg) *</label>
                     <input
                       type="number"
@@ -1658,22 +1737,20 @@ export default function PurchasingScreen() {
 
                   <div className="form-field span-3">
                     <label>Đơn giá cơm dừa (đ/kg) *</label>
-                    <input
-                      type="number"
+                    <MoneyInput
                       required
                       value={form.unitPrice}
-                      onChange={(e) => handleFormChange({ unitPrice: e.target.value })}
-                      placeholder="4200"
+                      onValueChange={(val) => handleFormChange({ unitPrice: String(val) })}
+                      placeholder="4.200"
                     />
                   </div>
 
                   <div className="form-field span-3">
                     <label>Tiền bốc xếp / phụ phí (VNĐ)</label>
-                    <input
-                      type="number"
+                    <MoneyInput
                       value={form.handlingFee}
-                      onChange={(e) => handleFormChange({ handlingFee: e.target.value })}
-                      placeholder="1000000"
+                      onValueChange={(val) => handleFormChange({ handlingFee: String(val) })}
+                      placeholder="1.000.000"
                     />
                   </div>
 
@@ -1705,16 +1782,6 @@ export default function PurchasingScreen() {
                     )}
                   </div>
 
-                  <div className="form-field span-6">
-                    <label>{form.docType === "PURCHASE_SLIP" ? "Địa chỉ người bán (Mẫu 01/TNDN)" : "Địa chỉ Nhà cung cấp"}</label>
-                    <input
-                      type="text"
-                      value={form.counterpartyAddress}
-                      onChange={(e) => handleFormChange({ counterpartyAddress: e.target.value })}
-                      placeholder="Ấp/Xã/Huyện/Tỉnh của người bán..."
-                    />
-                  </div>
-
                   <div className="form-field span-3">
                     <label>Hình thức TT *</label>
                     <select
@@ -1725,6 +1792,16 @@ export default function PurchasingScreen() {
                       <option value="CK">CK (Chuyển khoản)</option>
                       <option value="TM/CK">TM/CK</option>
                     </select>
+                  </div>
+
+                  <div className="form-field span-12">
+                    <label>{form.docType === "PURCHASE_SLIP" ? "Địa chỉ người bán (Mẫu 01/TNDN)" : "Địa chỉ Nhà cung cấp"}</label>
+                    <input
+                      type="text"
+                      value={form.counterpartyAddress}
+                      onChange={(e) => handleFormChange({ counterpartyAddress: e.target.value })}
+                      placeholder="Ấp/Xã/Huyện/Tỉnh của người bán..."
+                    />
                   </div>
 
                   <div className="form-field span-6">
@@ -1801,15 +1878,12 @@ export default function PurchasingScreen() {
         </section>
 
         {/* Invoices List Table */}
-        <section className="panel" style={{ marginTop: "24px", padding: 0, overflow: "hidden" }}>
+        <section className="panel" style={{ marginTop: "24px", padding: 0, overflow: "clip" }}>
           <div className="subsection" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", padding: "16px 20px" }}>
             <div>
               <h3 style={{ fontSize: "16px", fontWeight: 700, margin: 0 }}>
                 Danh sách Hóa đơn &amp; Bảng kê thu mua ({filteredInvoices.length})
               </h3>
-              <span className="module-meta">
-                Dữ liệu thời gian thực từ CSDL nội bộ • Trang {currentPage} / {Math.max(1, Math.ceil(filteredInvoices.length / pageSize))}
-              </span>
             </div>
 
             {/* Filter controls */}
@@ -2563,7 +2637,7 @@ export default function PurchasingScreen() {
                         const lower = (att.originalName || att.fileName).toLowerCase();
                         const isPreviewable = lower.endsWith(".pdf") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp");
                         const downloadHref = att.id
-                          ? `http://localhost:4000/api/purchasing/attachments/${att.id}/download`
+                          ? `${API_BASE_URL}/purchasing/attachments/${att.id}/download`
                           : att.fileUrl;
 
                         return (
@@ -2618,6 +2692,11 @@ export default function PurchasingScreen() {
                       })}
                     </div>
                   )}
+                </section>
+
+                {/* 5. LỊCH SỬ HOẠT ĐỘNG (ACTIVITY TIMELINE) */}
+                <section style={{ paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+                  <ActivityTimeline entityType="voucher" entityId={detailInvoice.id} limit={10} compact />
                 </section>
               </div>
 
