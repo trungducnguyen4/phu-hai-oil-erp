@@ -3,6 +3,8 @@ import Head from "next/head";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { getAccessToken, supabase } from "../lib/supabase";
+import { handleUnauthorizedGlobal } from "../lib/api";
+import { GlobalExceptionHandler } from "../components/global-exception-handler";
 import "../styles/globals.css";
 
 const API_ORIGIN_PREFIX = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
@@ -30,7 +32,11 @@ function installAuthFetchInterceptor() {
           headers.set("Authorization", `Bearer ${token}`);
         }
       }
-      return originalFetch(input, { ...init, headers });
+      const response = await originalFetch(input, { ...init, headers });
+      if (response.status === 401 && !urlStr.includes("/auth/login")) {
+        handleUnauthorizedGlobal();
+      }
+      return response;
     }
 
     return originalFetch(input, init);
@@ -87,7 +93,9 @@ export default function App({ Component, pageProps }: AppProps) {
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
       </Head>
-      <Component {...pageProps} />
+      <GlobalExceptionHandler>
+        <Component {...pageProps} />
+      </GlobalExceptionHandler>
     </>
   );
 }
