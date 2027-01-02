@@ -1,4 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
+  /* shadcn/ui semantic tokens mapped to Phú Hải Oil Obsidian & Champagne Gold */
+  --sh-background: 36 33% 96%;
+  --sh-foreground: 20 14% 10%;
+  --sh-card: 0 0% 100%;
+  --sh-card-foreground: 20 14% 10%;
+  --sh-primary: 30 34% 49%;
+  --sh-primary-foreground: 0 0% 100%;
+  --sh-secondary: 34 38% 92%;
+  --sh-secondary-foreground: 24 10% 15%;
+  --sh-muted: 34 32% 93%;
+  --sh-muted-foreground: 28 9% 39%;
+  --sh-accent: 33 48% 92%;
+  --sh-accent-foreground: 30 39% 35%;
+  --sh-destructive: 9 68% 53%;
+  --sh-destructive-foreground: 0 0% 100%;
+  --sh-border: 33 27% 86%;
+  --sh-input: 33 27% 84%;
+  --sh-ring: 30 34% 49%;
+  --sh-radius: 0.625rem;
+
   --bg: #f8f6f2;
   --surface: #ffffff;
   --surface-2: #f4ede4;

@@ -19,12 +19,33 @@ export interface LocalSession {
 type AuthChangeCallback = (event: string, session: LocalSession | null) => void;
 const listeners = new Set<AuthChangeCallback>();
 
+function isJwtExpired(token: string): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return true;
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const payload = JSON.parse(window.atob(padded));
+    if (typeof payload.exp === "number" && payload.exp <= Math.floor(Date.now() / 1000) + 15) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function readStoredSession(): LocalSession | null {
   if (typeof window === "undefined") return null;
   try {
     const token = window.localStorage.getItem(TOKEN_KEY);
     const rawUser = window.localStorage.getItem(USER_KEY);
     if (!token || !rawUser) return null;
+    if (isJwtExpired(token)) {
+      window.localStorage.removeItem(TOKEN_KEY);
+      window.localStorage.removeItem(USER_KEY);
+      return null;
+    }
     const user = JSON.parse(rawUser) as LocalAuthUser;
     return { access_token: token, user };
   } catch {

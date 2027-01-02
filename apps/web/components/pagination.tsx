@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React from "react";
 import { AppIcon } from "./icons";
+import { Button } from "./ui/button";
 
 export interface PaginationProps {
   currentPage: number;
@@ -24,7 +25,6 @@ export function Pagination({
   const startItem = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const endItem = Math.min(safePage * pageSize, totalItems);
 
-  // Generate page numbers with ellipsis
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
     if (totalPages <= 7) {
@@ -43,39 +43,31 @@ export function Pagination({
 
   return (
     <div className="pagination-container">
-      <div className="pagination-info">
+      <div className="pagination-info text-xs text-muted-foreground">
         <span>
-          Hiển thị <strong>{startItem}</strong> - <strong>{endItem}</strong> trong tổng số <strong>{totalItems}</strong> dòng
+          Hiển thị <strong className="text-foreground">{startItem}</strong> -{" "}
+          <strong className="text-foreground">{endItem}</strong> trong tổng số{" "}
+          <strong className="text-foreground">{totalItems}</strong> dòng
         </span>
       </div>
 
-      <div className="pagination-controls">
-        <button
+      <div className="pagination-controls flex items-center gap-1.5">
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          style={{
-            padding: "4px 8px",
-            borderRadius: "6px",
-            border: "1px solid #cbd5e1",
-            background: safePage <= 1 ? "#f1f5f9" : "#ffffff",
-            color: safePage <= 1 ? "#94a3b8" : "#0f172a",
-            cursor: safePage <= 1 ? "not-allowed" : "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "4px",
-            fontSize: "12px",
-            fontWeight: 600
-          }}
+          className="h-8 px-2.5 text-xs"
         >
           <AppIcon name="ChevronDown" size={14} style={{ transform: "rotate(90deg)" }} />
           Trước
-        </button>
+        </Button>
 
         {getPageNumbers().map((p, idx) => {
           if (p === "...") {
             return (
-              <span key={`dots-${idx}`} style={{ padding: "0 6px", color: "#94a3b8" }}>
+              <span key={`dots-${idx}`} className="px-1.5 text-xs text-muted-foreground">
                 ...
               </span>
             );
@@ -83,72 +75,48 @@ export function Pagination({
           const pageNum = p as number;
           const isActive = pageNum === safePage;
           return (
-            <button
+            <Button
               key={pageNum}
               type="button"
+              variant={isActive ? "default" : "outline"}
+              size="sm"
               onClick={() => onPageChange(pageNum)}
-              style={{
-                minWidth: "30px",
-                height: "30px",
-                padding: "0 6px",
-                borderRadius: "6px",
-                border: isActive ? "1px solid var(--brand)" : "1px solid #e2e8f0",
-                background: isActive ? "var(--brand)" : "#ffffff",
-                color: isActive ? "#ffffff" : "#1e293b",
-                fontWeight: isActive ? 700 : 500,
-                fontSize: "12px",
-                cursor: "pointer",
-                transition: "all 0.15s ease"
-              }}
+              className="h-8 min-w-[30px] px-2 text-xs tabular-nums"
             >
               {pageNum}
-            </button>
+            </Button>
           );
         })}
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          style={{
-            padding: "4px 8px",
-            borderRadius: "6px",
-            border: "1px solid #cbd5e1",
-            background: safePage >= totalPages ? "#f1f5f9" : "#ffffff",
-            color: safePage >= totalPages ? "#94a3b8" : "#0f172a",
-            cursor: safePage >= totalPages ? "not-allowed" : "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "4px",
-            fontSize: "12px",
-            fontWeight: 600
-          }}
+          className="h-8 px-2.5 text-xs"
         >
           Sau
           <AppIcon name="ChevronDown" size={14} style={{ transform: "rotate(-90deg)" }} />
-        </button>
+        </Button>
       </div>
 
-      <div className="pagination-size">
-        {onPageSizeChange && (
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ whiteSpace: "nowrap" }}>Số dòng / trang:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                onPageSizeChange(Number(e.target.value));
-                onPageChange(1);
-              }}
-            >
-              {pageSizeOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+      {onPageSizeChange && (
+        <div className="pagination-size flex items-center gap-2 text-xs text-muted-foreground">
+          <span>Số dòng / trang:</span>
+          <select
+            value={pageSize}
+            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            className="h-8 rounded-md border border-solid border-border bg-card px-2 text-xs font-semibold text-foreground outline-none focus:ring-2 focus:ring-ring"
+          >
+            {pageSizeOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </div>
   );
 }

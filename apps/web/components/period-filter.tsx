@@ -1,5 +1,6 @@
 import React from "react";
 import { AppIcon } from "./icons";
+import { Button } from "./ui/button";
 
 export type PeriodFilterValue = "1M" | "3M" | "6M" | "ALL";
 
@@ -19,59 +20,29 @@ export function PeriodFilter({ value, onChange, startDate, endDate }: PeriodFilt
   ];
 
   return (
-    <div
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        background: "#ffffff",
-        border: "1px solid #cbd5e1",
-        borderRadius: "8px",
-        padding: "3px",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.05)"
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          padding: "0 8px",
-          color: "var(--brand-strong)",
-          fontSize: "12px",
-          fontWeight: 700,
-          borderRight: "1px solid var(--line)",
-          marginRight: "4px"
-        }}
-      >
+    <div className="inline-flex items-center rounded-lg border border-solid border-border bg-card p-1 shadow-xs">
+      <div className="mr-1 flex items-center border-r border-solid border-border px-2 text-xs font-bold text-primary">
         <AppIcon name="Clock" size={14} style={{ marginRight: 4 }} />
         Kỳ báo cáo:
       </div>
-      {options.map((opt) => {
-        const isActive = value === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            title={opt.desc}
-            onClick={() => onChange(opt.id)}
-            style={{
-              padding: "4px 10px",
-              borderRadius: "6px",
-              border: "none",
-              background: isActive ? "var(--brand)" : "transparent",
-              color: isActive ? "#ffffff" : "var(--muted)",
-              fontWeight: isActive ? 700 : 500,
-              fontSize: "12px",
-              cursor: "pointer",
-              transition: "all 0.15s ease",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "4px"
-            }}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
+      <div className="inline-flex items-center gap-0.5">
+        {options.map((opt) => {
+          const isActive = value === opt.id;
+          return (
+            <Button
+              key={opt.id}
+              type="button"
+              variant={isActive ? "default" : "ghost"}
+              size="sm"
+              title={opt.desc}
+              onClick={() => onChange(opt.id)}
+              className="h-7 rounded-md px-2.5 text-xs"
+            >
+              {opt.label}
+            </Button>
+          );
+        })}
+      </div>
     </div>
   );
 }

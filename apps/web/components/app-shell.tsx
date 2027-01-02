@@ -4,6 +4,8 @@ import { workitModules } from "@domain/index";
 import { supabase, type LocalAuthUser } from "../lib/supabase";
 import { AppIcon } from "./icons";
 import { ActivityTimeline } from "./activity-timeline";
+import { Button } from "./ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 
 const ROLE_ALLOWED_MODULES: Record<string, Set<string>> = {
   admin: new Set(["dashboard", "purchasing", "inventory", "sales", "cash", "receivables", "accounting", "capital", "masterData", "system"]),
@@ -274,28 +276,18 @@ export function AppShell({ children, activeModule = "accounting" }: { children: 
           </div>
           <div className="topbar-actions">
             {userRole !== "warehouse" && (
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setActivityDrawerOpen(true)}
                 title="Xem lịch sử hoạt động toàn hệ thống"
                 aria-label="Xem lịch sử hoạt động"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  border: "1px solid var(--line, #e5dfd5)",
-                  background: "var(--surface, #fff)",
-                  color: "#18181B",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
+                className="h-8 gap-1.5 px-2.5 text-xs"
               >
                 <AppIcon name="History" size={14} />
                 <span className="topbar-user-label">Hoạt động</span>
-              </button>
+              </Button>
             )}
             {currentUser && (
               <span className="topbar-user-label" style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>
@@ -339,89 +331,31 @@ export function AppShell({ children, activeModule = "accounting" }: { children: 
         )}
       </main>
 
-      {/* Global Activity Log Slide-over Drawer */}
-      {activityDrawerOpen && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(24, 24, 27, 0.35)",
-            zIndex: 9999,
-            display: "flex",
-            justifyContent: "flex-end"
-          }}
-          onClick={() => setActivityDrawerOpen(false)}
-        >
-          <div
-            style={{
-              width: "min(400px, 100vw)",
-              height: "100%",
-              background: "#FFFFFF",
-              boxShadow: "-8px 0 30px rgba(0,0,0,0.12)",
-              display: "flex",
-              flexDirection: "column"
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                padding: "16px 20px",
-                borderBottom: "1px solid var(--line, #eae4da)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between"
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <AppIcon name="History" size={18} />
-                <span style={{ fontSize: 15, fontWeight: 700, color: "#18181B" }}>
-                  Hoạt Động Gần Đây
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActivityDrawerOpen(false)}
-                aria-label="Đóng"
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  cursor: "pointer",
-                  fontSize: 18,
-                  color: "#71717A",
-                  padding: "2px 6px"
-                }}
-              >
-                ×
-              </button>
-            </div>
-            <div style={{ padding: "8px 20px 24px", overflowY: "auto", flex: 1 }}>
-              <ActivityTimeline limit={25} title="" />
-            </div>
-            {(userRole === "admin" || userRole === "director") && (
-              <div
-                style={{
-                  padding: "12px 20px",
-                  borderTop: "1px solid var(--line, #eae4da)",
-                  background: "var(--surface-2, #faf8f5)"
-                }}
-              >
-                <a
-                  href="/modules/system"
-                  onClick={() => setActivityDrawerOpen(false)}
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    color: "var(--brand, #9A7B4F)",
-                    textDecoration: "none"
-                  }}
-                >
-                  Xem toàn bộ Nhật ký Hệ thống (Audit Log) →
-                </a>
-              </div>
-            )}
+      {/* Global Activity Log Slide-over Sheet (Radix / shadcn/ui) */}
+      <Sheet open={activityDrawerOpen} onOpenChange={setActivityDrawerOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <AppIcon name="History" size={18} />
+              Hoạt Động Gần Đây
+            </SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto px-5 pb-6 pt-2">
+            <ActivityTimeline limit={25} title="" />
           </div>
-        </div>
-      )}
+          {(userRole === "admin" || userRole === "director") && (
+            <div className="border-t border-solid border-border bg-secondary/50 px-5 py-3">
+              <a
+                href="/modules/system"
+                onClick={() => setActivityDrawerOpen(false)}
+                className="text-xs font-semibold text-primary no-underline hover:underline"
+              >
+                Xem toàn bộ Nhật ký Hệ thống (Audit Log) →
+              </a>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
 
       {/* Mobile Bottom Navigation Bar (Thumb Zone) */}
       <nav className="mobile-bottom-nav" aria-label="Điều hướng nhanh trên di động">
